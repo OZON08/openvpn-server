@@ -19,8 +19,8 @@ services:
             - ./config:/etc/openvpn/config
             - ./staticclients:/etc/openvpn/staticclients
             - ./log:/var/log/openvpn
-            - ./fw-rules.sh:/opt/app/fw-rules.sh
-            - ./checkpsw.sh:/opt/app/checkpsw.sh
+            - ./fw-rules.sh:/opt/app/fw-rules.sh:ro
+            - ./checkpsw.sh:/opt/app/checkpsw.sh:ro
             - ./server.conf:/etc/openvpn/server.conf
             - ./run:/etc/openvpn/run
         # `privileged: true` removed — defense-in-depth against kernel LPE bugs

@@ -171,8 +171,8 @@ services:
            - ./config:/etc/openvpn/config
            - ./staticclients:/etc/openvpn/staticclients
            - ./log:/var/log/openvpn
-           - ./fw-rules.sh:/opt/app/fw-rules.sh
-           - ./checkpsw.sh:/opt/app/checkpsw.sh
+           - ./fw-rules.sh:/opt/app/fw-rules.sh:ro
+           - ./checkpsw.sh:/opt/app/checkpsw.sh:ro
            - ./server.conf:/etc/openvpn/server.conf
            - ./run:/etc/openvpn/run
        cap_add:
@@ -268,7 +268,7 @@ Scripts run with the rights of the container, not of the host:
 
 * Without `privileged`, `/proc/sys` is read-only. Set kernel values with `sysctls` in the Compose file instead of `sysctl -w`.
 * `server.conf` may only run `/opt/app/bin/client-disconnect.sh`, `/opt/app/bin/oath.sh`, and your own scripts mounted directly in `/etc/openvpn/` or `/opt/app/`, for example `up /etc/openvpn/up-script.sh`. Do not mount `./:/etc/openvpn` in `openvpn-ui`, it could change these scripts then.
-* These directives are refused: `config`, `plugin`, `engine`, `providers`, `pkcs11-providers`, `chroot`, `cd` other than `/etc/openvpn`, and `setenv` other than `FORWARD_COMPATIBLE`, `UV_*` and `OPENVPN_*`. `log`, `status` and similar files must be in `/var/log/openvpn`, `/run`, `/tmp` or a directory below `/etc/openvpn`.
+* These directives are refused: `config`, `plugin`, `engine`, `providers`, `pkcs11-providers`, `chroot`, `genkey`, `cd` other than `/etc/openvpn`, and `setenv` other than `FORWARD_COMPATIBLE`, `UV_*`, `OPENVPN_UI_URL` and `OPENVPN_UI_HOOK_TOKEN`. `log`, `status` and similar files must be in `/var/log/openvpn`, `/run`, `/tmp` or a directory below `/etc/openvpn` that `openvpn-ui` cannot write. Only `ifconfig-pool-persist` may stay in `pki`.
 * When the PKI is created, `config/easy-rsa.vars` may only hold lines like `set_var EASYRSA_REQ_ORG "value"`, without `$`, backticks, `\` or `/` in the value.
 * If you need something that is refused, set `OPENVPN_SKIP_CONFIG_CHECK: "true"` on the `openvpn` service. Everyone who can change these files in `openvpn-ui` can then run commands as root in this container.
 * OpenVPN reads `server.conf` when the container starts. `SIGHUP` does not load changes, restart the container instead.
@@ -321,7 +321,7 @@ docker run --interactive --tty --rm \
   -v ./config:/etc/openvpn/config \
   -v ./staticclients:/etc/openvpn/staticclients \
   -v ./log:/var/log/openvpn \
-  -v ./fw-rules.sh:/opt/app/fw-rules.sh \
+  -v ./fw-rules.sh:/opt/app/fw-rules.sh:ro \
   -v ./server.conf:/etc/openvpn/server.conf \
   -v ./run:/etc/openvpn/run \
   ozon08/openvpn-server:latest

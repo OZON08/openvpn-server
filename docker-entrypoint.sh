@@ -21,13 +21,19 @@ if [[ ! -f $OPENVPN_DIR/pki/ca.crt ]]; then
     export EASYRSA_BATCH=1 # see https://superuser.com/questions/1331293/easy-rsa-v3-execute-build-ca-and-gen-req-silently
     cd $EASY_RSA
 
+    # Checked before easyrsa runs, which also loads vars left over from an earlier start.
+    # Strips CRLF if the file was edited on Windows.
+    rm -f "$EASY_RSA/pki/vars"
+    VARS=$(mktemp)
+    sed 's/\r$//' "$OPENVPN_DIR/config/easy-rsa.vars" > "$VARS"
+    check check-vars.sh "$VARS"
+
     # Building the CA
     echo 'Setting up public key infrastructure...'
     $EASY_RSA/easyrsa init-pki
 
-    # Copy easy-rsa variables (strip CRLF if file was edited on Windows)
-    sed 's/\r$//' $OPENVPN_DIR/config/easy-rsa.vars > $EASY_RSA/pki/vars
-    check check-vars.sh "$EASY_RSA/pki/vars"
+    # Copy easy-rsa variables
+    mv "$VARS" "$EASY_RSA/pki/vars"
 
     # Listing env parameters:
     echo "Following EASYRSA variables will be used:"

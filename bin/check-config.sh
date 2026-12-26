@@ -11,7 +11,7 @@ refuse() { # line number, reason
     FAILED=1
 }
 
-# Prints "refuse LINE REASON" or "write LINE PATH"
+# Prints "refuse LINE REASON", "write LINE PATH" or "pool LINE PATH"
 parse() {
     LC_ALL=C awk '
     function plain(s) { gsub(/["\047\\]/, "", s); return s }
@@ -33,9 +33,9 @@ parse() {
         split("up down ipchange route-up route-pre-down client-connect client-disconnect client-crresponse " \
               "learn-address auth-user-pass-verify tls-verify tls-crypt-v2-verify dns-updown", list, " ")
         for (i in list) hook[list[i]]
-        split("config plugin engine providers pkcs11-providers chroot cd", list2, " ")
+        split("config plugin engine providers pkcs11-providers chroot cd iproute genkey", list2, " ")
         for (i in list2) forbidden[list2[i]]
-        split("log log-append status writepid ifconfig-pool-persist replay-persist", list3, " ")
+        split("log log-append status writepid ifconfig-pool-persist replay-persist management tmp-dir tls-export-cert", list3, " ")
         for (i in list3) writes[list3[i]]
     }
     NR == 1 { sub(/^\357\273\277/, "") }
@@ -50,8 +50,8 @@ parse() {
             shift()
             if (first() != "opt") {
                 # Variables reach the scripts, PATH for example would replace their commands
-                if (first() !~ /^(FORWARD_COMPATIBLE|UV_.*|OPENVPN_.*)$/)
-                    refuse("setenv only allows FORWARD_COMPATIBLE, UV_* and OPENVPN_*")
+                if (first() !~ /^(FORWARD_COMPATIBLE|UV_.*|OPENVPN_UI_(URL|HOOK_TOKEN))$/)
+                    refuse("setenv only allows FORWARD_COMPATIBLE, UV_*, OPENVPN_UI_URL and OPENVPN_UI_HOOK_TOKEN")
                 next
             }
             shift()
@@ -66,10 +66,12 @@ parse() {
             # openvpn-ui owns server.conf, which could start with a shebang. The other
             # bundled scripts write to paths that openvpn-ui could replace by links.
             if (value !~ /^(\/opt\/app\/bin\/(client-disconnect|oath)\.sh|\/(opt\/app|etc\/openvpn)\/[A-Za-z0-9._-]+)$/ ||
-                value == "/etc/openvpn/server.conf")
+                value ~ /^(\/etc\/openvpn\/server\.conf|\/opt\/app\/(docker-entrypoint|fw-rules)\.sh)$/)
                 refuse("\"" name "\" may only run bin/client-disconnect.sh, bin/oath.sh or a script directly in /opt/app/ or /etc/openvpn/")
         } else if (name in writes && rest != "") {
-            if (value ~ /^[A-Za-z0-9._\/-]+$/) print "write", NR, value
+            if (name == "management" && rest !~ /[ \t]["\047\\]*u["\047\\]*n["\047\\]*i["\047\\]*x/) next # TCP address
+            if (name ~ /^(tmp-dir|tls-export-cert)$/) value = value "/file"
+            if (value ~ /^[A-Za-z0-9._\/-]+$/) print (name == "ifconfig-pool-persist" ? "pool" : "write"), NR, value
             else refuse("\"" name "\" has an unsupported path")
         }
     }' "$CONF"
@@ -81,14 +83,19 @@ RESULT=$(parse) || refuse 0 "file could not be checked"
 while read -r kind line value; do
     case $kind in
         refuse) refuse "$line" "$value" ;;
-        write)
+        write | pool)
             case $value in
                 /dev/null | /dev/stdout | /dev/stderr) continue ;;
                 /*) ;;
                 *) value=$OPENVPN_DIR/$value ;;
             esac
-            case $(readlink -f "$value") in # follows links that openvpn-ui could place in pki
-                /var/log/openvpn/* | "$OPENVPN_DIR"/*/* | /run/* | /tmp/*) ;;
+            # openvpn-ui could place links in its directories. Only the address pool, which
+            # is in pki by default and holds no free text, may stay there.
+            case $kind:$(readlink -f "$value") in
+                pool:"$OPENVPN_DIR"/pki/*) ;;
+                *:"$OPENVPN_DIR"/config/* | *:"$OPENVPN_DIR"/clients/* | *:"$OPENVPN_DIR"/staticclients/* | *:"$OPENVPN_DIR"/pki/*)
+                    refuse "$line" "$value is in a directory that openvpn-ui can write" ;;
+                *:/var/log/openvpn/* | *:"$OPENVPN_DIR"/*/* | *:/run/* | *:/tmp/*) ;;
                 *) refuse "$line" "$value must be in an existing directory: /var/log/openvpn, /run, /tmp or below $OPENVPN_DIR" ;;
             esac ;;
     esac

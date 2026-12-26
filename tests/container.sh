@@ -23,7 +23,7 @@ login() { # accept|refuse, name, certificate, user, code
     report "2fa: $2" "$1" "$got"
 }
 
-mkdir -p /etc/openvpn/{pki,config,clients} /var/log/openvpn "$STATE"
+mkdir -p /etc/openvpn/{pki,config,clients,run} /var/log/openvpn "$STATE"
 ln -s /opt/app/bin/oath.sh /etc/openvpn/pki/link
 LONG=$(printf 'x%.0s' {1..260})
 
@@ -54,11 +54,23 @@ config refuse "quote in the path"       'up "/opt/app/bin/oath.sh"/../x.sh'
 config refuse "overlong line"           "$LONG up /etc/openvpn/config/x.sh"
 config refuse "null byte"               'port 1194\0\nup /opt/app/x'
 config refuse "PATH for scripts"        'setenv PATH /etc/openvpn/config'
-for directive in config plugin engine providers pkcs11-providers chroot cd; do
+config refuse "switch off the check"    'setenv OPENVPN_SKIP_CONFIG_CHECK true'
+config refuse "entrypoint as hook"      'up /opt/app/docker-entrypoint.sh'
+config refuse "firewall rules as hook"  'up /opt/app/fw-rules.sh'
+config accept "variables of the hook"   'setenv OPENVPN_UI_URL http://openvpn-ui:8080'
+for directive in config plugin engine providers pkcs11-providers chroot cd iproute genkey; do
     config refuse "$directive" "$directive /etc/openvpn/config/x"
 done
 config refuse "log over a script"       'log /opt/app/fw-rules.sh'
 config refuse "log over the up script"  'log up-script.sh'
+config accept "management socket"       'management /etc/openvpn/run/mi.sock unix  # comment'
+config accept "management on TCP"       'management 127.0.0.1 2080'
+config refuse "socket over a script"    'management /opt/app/bin/oath.sh "un"ix'
+config refuse "temporary UI directory"  'tmp-dir /etc/openvpn/config'
+config accept "temporary directory"     'tmp-dir /tmp'
+config refuse "exported certificates"   'tls-export-cert /opt/app'
+config refuse "log in a UI directory"   'log pki/x.log'
+config refuse "pool through symlink"    'ifconfig-pool-persist pki/link'
 config refuse "status through symlink"  'status pki/link'
 config refuse "path with a space"       'status "pki/a /../../../../opt/app/bin/oath.sh"'
 
@@ -67,6 +79,8 @@ vars refuse "command substitution"      'set_var EASYRSA_REQ_CN "x$(id)"'
 vars refuse "backticks"                 'set_var EASYRSA_REQ_CN "x`id`"'
 vars refuse "second command"            'set_var EASYRSA_REQ_CN "x"; id'
 vars refuse "plain command"             'id'
+vars refuse "command after # in a word" 'set_var EASYRSA_DN "org"#;id'
+vars refuse "command after a number"    'set_var EASYRSA_KEY_SIZE 4096#;id'
 vars refuse "open quote"                'set_var EASYRSA_REQ_CN "x\nid"'
 vars refuse "path to a program"         'set_var EASYRSA_OPENSSL "/etc/openvpn/config/x.sh"'
 vars refuse "null byte"                 '#\0\nset_var EASYRSA_DN "org"'

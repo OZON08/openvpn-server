@@ -9,7 +9,7 @@
   > **Hinweis:** Benötigt eine aktuelle `openvpn-ui`, die den Socket verwendet, und die neue Volume-Zeile in der Compose-Datei. Eine ältere `openvpn-ui` kann den Socket nicht nutzen und öffnet `run` bei ihrem Start für GID 1000, deshalb beide Images gemeinsam aktualisieren.
 - **`server.conf` wird vor dem Start geprüft** (`bin/check-config.sh`, `docker-entrypoint.sh`)
   Die UI kann `server.conf` schreiben, und OpenVPN startet als root. Eine Zeile wie `up /etc/openvpn/config/x.sh` lief deshalb als root im Container. Erlaubt sind jetzt nur noch `client-disconnect.sh`, `oath.sh` und eigene Skripte direkt in `/etc/openvpn/` oder `/opt/app/`. `plugin`, `config` und weitere Direktiven werden abgelehnt. OpenVPN startet aus einer geprüften Kopie. Beim Anlegen einer PKI wird auch `easy-rsa.vars` geprüft (`bin/check-vars.sh`), weil EasyRSA die Datei als Shell-Skript ausführt.
-  > **Hinweis:** Liegen eigene Skripte woanders, startet OpenVPN nach dem Update nicht und nennt die Zeile im Log. `OPENVPN_SKIP_CONFIG_CHECK=true` schaltet beide Prüfungen ab.
+  > **Hinweis:** Liegen eigene Skripte woanders, startet OpenVPN nach dem Update nicht und nennt die Zeile im Log. `OPENVPN_SKIP_CONFIG_CHECK=true` schaltet beide Prüfungen ab. Die Compose-Dateien binden `fw-rules.sh` und `checkpsw.sh` jetzt nur lesbar ein.
 - **2FA akzeptierte den Code eines beliebigen Nutzers** (`bin/oath.sh`)
   Der Benutzername wirkte als Suchmuster, mit `.*` reichte irgendein gültiger Code. Der Name muss jetzt genau passen und zum Zertifikat gehören. Ein gültiges Client-Zertifikat war immer nötig.
 
