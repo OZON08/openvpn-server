@@ -126,5 +126,26 @@ chmod o+x "$OPENVPN_DIR/pki"
 [ ! -f "$OPENVPN_DIR/pki/crl.pem" ] || chmod o+r "$OPENVPN_DIR/pki/crl.pem"
 [ ! -d "$OPENVPN_DIR/staticclients" ] || chmod -R o+rX "$OPENVPN_DIR/staticclients"
 
+# Files for OpenVPN that openvpn-ui cannot change
+STATE_DIR=/opt/app/state
+mkdir -p "$STATE_DIR"
+
+# Pairs of certificate and 2FA name for bin/oath.sh, which runs as nobody and cannot read index.txt
+: > "$STATE_DIR/2fa-names"
+[ ! -f "$OPENVPN_DIR/pki/index.txt" ] || awk -F '\t' '$1 == "V" && match($6, /\/CN=[^\/]+/) {
+    cert = substr($6, RSTART + 4, RLENGTH - 4)
+    if (match($6, /\/2FAName=[^\/]+/) && (name = substr($6, RSTART + 9, RLENGTH - 9)) != "none")
+        print cert "\t" name
+}' "$OPENVPN_DIR/pki/index.txt" > "$STATE_DIR/2fa-names"
+
+# OpenVPN starts from a checked copy, so later changes and SIGHUP cannot bypass the check
+install -m 600 "$OPENVPN_DIR/server.conf" "$STATE_DIR/server.conf"
+if [ "${OPENVPN_SKIP_CONFIG_CHECK:-false}" = true ]; then
+    echo 'WARNING: server.conf is not checked, openvpn-ui can run commands as root in this container.'
+elif ! /opt/app/bin/check-config.sh "$STATE_DIR/server.conf"; then
+    echo 'ERROR: OpenVPN was not started. Correct server.conf, see "Custom scripts" in the README.' >&2
+    exit 1
+fi
+
 echo 'Start openvpn process...'
-exec /usr/sbin/openvpn --cd $OPENVPN_DIR --script-security 2 --config $OPENVPN_DIR/server.conf
+exec /usr/sbin/openvpn --cd $OPENVPN_DIR --script-security 2 --config $STATE_DIR/server.conf

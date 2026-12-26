@@ -17,8 +17,12 @@ Fast Docker container with OpenVPN Server living inside.
 #### Security
 
 * The management interface moved from TCP port 2080 to the Unix socket `/etc/openvpn/run/mi.sock`. Add `./run:/etc/openvpn/run` to the `openvpn` service and update `openvpn` and `openvpn-ui` together. An older `openvpn-ui` cannot use the socket and opens `run` to GID 1000 when it starts. See [docs/management-unix-socket.md](docs/management-unix-socket.md).
+* The container checks `server.conf` before OpenVPN starts, because `openvpn-ui` can write this file and OpenVPN starts as root. It refuses scripts, plugins and file paths outside the allowed places and names the line in `docker logs openvpn`. See [Custom scripts](#custom-scripts).
+* 2FA: a certificate only works with its own 2FA name, and the name must match exactly. Before, the name acted as a search pattern, so the valid code of any user was enough.
 
 #### Upgrade notes
+
+* If `server.conf` uses scripts in other places, move them or `openvpn` will not start. See [Custom scripts](#custom-scripts).
 
 * Without `privileged`, `/proc/sys` is read-only. A custom `up` script that calls `sysctl -w` now fails, and OpenVPN exits with a fatal error. Remove that call, because `sysctls` in the Compose file sets the value. See [Custom scripts](#custom-scripts).
 * The line `sysctl: error setting key 'net.ipv4.ip_forward': Read-only file system` from the container start is harmless.
@@ -263,6 +267,11 @@ These rules match the source address. They do not apply if a gateway client tran
 Scripts run with the rights of the container, not of the host:
 
 * Without `privileged`, `/proc/sys` is read-only. Set kernel values with `sysctls` in the Compose file instead of `sysctl -w`.
+* `server.conf` may only run `/opt/app/bin/client-disconnect.sh`, `/opt/app/bin/oath.sh`, and your own scripts mounted directly in `/etc/openvpn/` or `/opt/app/`, for example `up /etc/openvpn/up-script.sh`. Do not mount `./:/etc/openvpn` in `openvpn-ui`, it could change these scripts then.
+* These directives are refused: `config`, `plugin`, `engine`, `providers`, `pkcs11-providers`, `chroot`, `cd` other than `/etc/openvpn`, and `setenv` other than `FORWARD_COMPATIBLE`, `UV_*` and `OPENVPN_*`. `log`, `status` and similar files must be in `/var/log/openvpn`, `/run`, `/tmp` or a directory below `/etc/openvpn`.
+* If you need one of them, set `OPENVPN_SKIP_CONFIG_CHECK: "true"` on the `openvpn` service. Everyone who can change `server.conf` in `openvpn-ui` can then run commands as root in this container.
+* OpenVPN reads `server.conf` when the container starts. `SIGHUP` does not load changes, restart the container instead.
+* The 2FA name of a certificate is read from `pki/index.txt` when the container starts. Until the next restart, a new certificate works with any 2FA name that is not assigned to another certificate, and the log says so.
 * OpenVPN exits if an `up` script returns an error. Only the exit status of the last command counts, so a failed `ip route add` earlier in the script does not stop the server.
 * `fw-rules.sh` runs once at container start. Running it again by hand adds its rules a second time.
 * A current `openvpn-ui` keeps lines you added to `server.conf` by hand, such as `up` or `client-disconnect`, when you save its form. Older versions rewrite the file from their stored values and lose them, so back up the file before updating from one.

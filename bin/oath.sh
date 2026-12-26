@@ -1,37 +1,33 @@
 #!/bin/sh
-# v.0.1 by @d3vilh@github.com aka Mr. Philipp
-# d3vilh/openvpn-server drafted 2FA support
-#
-# MFA verification by OpenVPN server using oath-tool
-
-# VARIABLES
-PASSFILE=$1    # Password file passed by openvpn-server with "auth-user-pass-verify /opt/app/bin/oath.sh via-file" in server.conf
-OPENVPN_DIR=/etc/openvpn
-OATH_SECRETS=$OPENVPN_DIR/clients/oath.secrets
+# 2FA check with oathtool, based on the draft by d3vilh/openvpn-server.
+# server.conf: auth-user-pass-verify /opt/app/bin/oath.sh via-file
+OATH_SECRETS=/etc/openvpn/clients/oath.secrets # name:secret
+NAMES=/opt/app/state/2fa-names                 # certificate<TAB>2FA name, written at container start
 LOG_FILE=/var/log/openvpn/oath.log
 
-#echo -e "$(date) Openvpn dir: $OPENVPN_DIR\nOath secrets: $OATH_SECRETS\nLog file: $LOG_FILE\nPassfile: $PASSFILE\n" | tee -a $LOG_FILE
+user=$(sed -n 1p "$1")
+pass=$(sed -n 2p "$1")
 
-# Geting user and password passed by external user to OpenVPN server tmp file
-user=$(head -1 $PASSFILE)
-pass=$(tail -1 $PASSFILE) 
+log() { echo "$(date) - $*" | tee -a "$LOG_FILE"; }
+deny() { log "2FA authentication failed for user $user: $1"; exit 1; }
 
-echo "$(date) - 2FA authentication attempt for user $user" | tee -a $LOG_FILE # echo "$(date) - Password: $pass" | tee -a $LOG_FILE
+log "2FA authentication attempt for user $user"
+[ -n "$user" ] && [ -n "$pass" ] || deny "name or code missing"
 
-# Parsing oath.secrets to getting secret entry, ignore case
-secret=$(grep -i -m 1 "$user:" $OATH_SECRETS | cut -d: -f2) # echo "$(date) - Secret: $secret" | tee -a $LOG_FILE
+# A certificate only works with its own 2FA name. Neither is listed for certificates
+# created after the container started, or without a 2FA name in openvpn-ui.
+binding=$(CERT="$common_name" LOGIN="$user" awk -F '\t' '
+    { cert = $1 == ENVIRON["CERT"]; login = tolower($2) == tolower(ENVIRON["LOGIN"]) }
+    cert && login { match_found = 1 }
+    cert || login { known = 1 }
+    END { print match_found ? "ok" : known ? "mismatch" : "unknown" }' "$NAMES") || deny "$NAMES is not readable"
+[ "$binding" != mismatch ] || deny "name does not belong to certificate $common_name"
+[ "$binding" = ok ] || log "certificate $common_name has no known 2FA name, restart the container to update the list"
 
-# Getting 2FA code with oathtool based on our secret, exiting with 0 if match:
-code=$(oathtool --totp $secret) # echo "$(date) - Code: $code" | tee -a $LOG_FILE
+# The name is compared as plain text, it must not act as a pattern
+secret=$(LOGIN="$user" awk -F : 'tolower($1) == tolower(ENVIRON["LOGIN"]) { print $2; exit }' "$OATH_SECRETS" | tr -d '[:space:]')
+[ -n "$secret" ] || deny "no secret found"
 
-if [ "$code" = "$pass" ];
-then
-    echo "OK"
-        exit 0
-else 
-echo "FAIL"
-fi
-
-# If we make it here, auth hasn't succeeded, don't grant access
-echo "$(date) - 2FA authentication failed for user $user" | tee -a $LOG_FILE
-exit 1
+code=$(oathtool --totp -- "$secret")
+[ -n "$code" ] && [ "$code" = "$pass" ] || deny "wrong code"
+echo "OK"

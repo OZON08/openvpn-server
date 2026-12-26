@@ -95,6 +95,8 @@ Danach lief die `docker-compose.yml` aus dem Repo mit den Einzel-Mounts und den 
 - Das UI-Log enthält keinen Passwort-Hash und keine Debug-Zeilen.
 - Ein Client verbindet sich, erhält seine statische Adresse und wird nach dem Sperren im laufenden Betrieb abgewiesen.
 
+Am 2026-12-26 kam die Prüfung von `server.conf` dazu, getestet mit `alpine:3.25` und OpenVPN 2.7.10 (`tests/run.sh IMAGE`). OpenVPN startet seitdem aus der Kopie `/opt/app/state/server.conf`. Die Neustart-Buttons der UI passen dazu: `SIGTERM` startet den Container neu und liest die Datei neu ein, `SIGUSR1` liest sie wie bisher nicht.
+
 Der Host-Benutzer kann danach nicht mehr direkt in `staticclients` schreiben, das geht nur noch über die UI, im Container oder mit `sudo`.
 
 ## Nicht getestet

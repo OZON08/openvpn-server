@@ -7,13 +7,21 @@
 - **Management-Interface läuft über einen Unix-Socket** (`server.conf`, `docker-entrypoint.sh`, `docker-compose.yml`, `docker-compose-no-ui.yml`)
   Port 2080 entfällt. Der Socket liegt unter `/etc/openvpn/run/mi.sock`. Das Verzeichnis `run` gehört `root` mit GID `61194` (`OPENVPN_MI_GID`) und hat Modus `0750`, weil der Socket selbst für alle offen ist. Bestehende Configs mit Port 2080 werden beim Start umgestellt, sobald `./run:/etc/openvpn/run` gemountet ist. Der Healthcheck prüft jetzt Socket und Prozess.
   > **Hinweis:** Benötigt eine aktuelle `openvpn-ui`, die den Socket verwendet, und die neue Volume-Zeile in der Compose-Datei. Eine ältere `openvpn-ui` kann den Socket nicht nutzen und öffnet `run` bei ihrem Start für GID 1000, deshalb beide Images gemeinsam aktualisieren.
+- **`server.conf` wird vor dem Start geprüft** (`bin/check-config.sh`, `docker-entrypoint.sh`)
+  Die UI kann `server.conf` schreiben, und OpenVPN startet als root. Eine Zeile wie `up /etc/openvpn/config/x.sh` lief deshalb als root im Container. Erlaubt sind jetzt nur noch `client-disconnect.sh`, `oath.sh` und eigene Skripte direkt in `/etc/openvpn/` oder `/opt/app/`. `plugin`, `config` und weitere Direktiven werden abgelehnt. OpenVPN startet aus einer geprüften Kopie.
+  > **Hinweis:** Liegen eigene Skripte woanders, startet OpenVPN nach dem Update nicht und nennt die Zeile im Log. `OPENVPN_SKIP_CONFIG_CHECK=true` schaltet die Prüfung ab.
+- **2FA akzeptierte den Code eines beliebigen Nutzers** (`bin/oath.sh`)
+  Der Benutzername wirkte als Suchmuster, mit `.*` reichte irgendein gültiger Code. Der Name muss jetzt genau passen und zum Zertifikat gehören. Ein gültiges Client-Zertifikat war immer nötig.
 
 ### Geändert
 
-- **Basis-Image `alpine:3.24`** (`Dockerfile`)
-  Damit steigen OpenVPN von 2.6.20 auf 2.7.7, easy-rsa von 3.2.1 auf 3.2.5 und OpenSSL von 3.3 auf 3.5. Bestehende PKIs und Clients mit OpenVPN 2.6 funktionieren im Test weiter.
+- **Basis-Image `alpine:3.25`** (`Dockerfile`)
+  Damit steigen OpenVPN von 2.6.20 auf 2.7.10, easy-rsa von 3.2.1 auf 3.2.5 und OpenSSL von 3.3 auf 3.5. Bestehende PKIs und Clients mit OpenVPN 2.6 funktionieren im Test weiter.
 - **Dev-Image wie bei `openvpn-ui`** (`.github/workflows/docker-build-dev.yml`, `.github/workflows/docker-build.yml`)
   Ein Push auf `main` baut nur noch `ozon08/openvpn-server:dev` für amd64. `latest` und die Versions-Tags entstehen nur noch aus einem Git-Tag `v*`. Der Tag `main` wird nicht mehr aktualisiert.
+
+- **`bind-tools` entfernt** (`Dockerfile`)
+  Kein Skript nutzt das Paket. Eigene Skripte mit `dig` müssen auf `nslookup` aus BusyBox umsteigen.
 
 ### Behoben
 

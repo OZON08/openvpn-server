@@ -1,0 +1,78 @@
+#!/bin/bash
+# Unit tests for bin/check-config.sh and bin/oath.sh, started by run.sh
+FAILED=0
+CONF=/tmp/server.conf
+STATE=/opt/app/state
+SECRET=0123456789abcdef0123456789abcd
+OTHER=fedcba9876543210fedcba98765432
+
+report() { # name, expected, actual
+    [ "$2" = "$3" ] && echo "ok    $1" || { echo "FAIL  $1 (expected $2, got $3)"; FAILED=1; }
+}
+config() { # accept|refuse, name, config text in printf format
+    printf "$3\n" > "$CONF"
+    /opt/app/bin/check-config.sh "$CONF" > /dev/null 2>&1
+    case $? in 0) got=accept ;; 1) got=refuse ;; *) got=error ;; esac
+    report "config: $2" "$1" "$got"
+}
+login() { # accept|refuse, name, certificate, user, code
+    printf '%s\n%s\n' "$4" "$5" > /tmp/pass
+    common_name=$3 sh /opt/app/bin/oath.sh /tmp/pass > /dev/null 2>&1 && got=accept || got=refuse
+    report "2fa: $2" "$1" "$got"
+}
+
+mkdir -p /etc/openvpn/{pki,config,clients} /var/log/openvpn "$STATE"
+ln -s /opt/app/bin/oath.sh /etc/openvpn/pki/link
+LONG=$(printf 'x%.0s' {1..260})
+
+config accept "own up script"           'up /etc/openvpn/up-script.sh'
+config accept "own up script, quoted"   'up "/etc/openvpn/up-script.sh arg"'
+config accept "bundled hook"            'client-disconnect /opt/app/bin/client-disconnect.sh'
+config accept "2FA lines of the UI"     'script-security 2\nauth-user-pass-verify /opt/app/bin/oath.sh via-file'
+config accept "comments and CRLF"       '# up /tmp/x\r\n;plugin x\r\nport 1194\r'
+config accept "inline key"              '<ca>\n-----BEGIN CERTIFICATE-----\nMIIB+a/b=\n-----END CERTIFICATE-----\n</ca>'
+config accept "usual files"             'log /var/log/openvpn/openvpn.log\nstatus /var/log/openvpn/s.log 10\nifconfig-pool-persist pki/ipp.txt'
+config accept "harmless variables"      'setenv FORWARD_COMPATIBLE 1\nsetenv opt block-outside-dns'
+config accept "default DNS script"      'dns-updown disable'
+for hook in up down ipchange route-up route-pre-down client-connect client-disconnect client-crresponse \
+            learn-address auth-user-pass-verify tls-verify tls-crypt-v2-verify dns-updown; do
+    config refuse "$hook in a UI directory" "$hook /etc/openvpn/config/x.sh"
+done
+config refuse "shell as command"        'up "/bin/sh /etc/openvpn/config/x.sh"'
+config refuse "parent directory"        'up /opt/app/../../etc/openvpn/config/x.sh'
+config refuse "server.conf as script"   'up /etc/openvpn/server.conf'
+config refuse "other bundled script"    'up "/opt/app/bin/oath-sec-gen.sh x"'
+config accept "mounted script"          'auth-user-pass-verify /opt/app/checkpsw.sh via-env'
+config refuse "quoted directive"        '"up" /etc/openvpn/config/x.sh'
+config refuse "escaped directive"       'u\\p /etc/openvpn/config/x.sh'
+config refuse "directive with dashes"   '  --up /etc/openvpn/config/x.sh'
+config refuse "byte order mark"         '\357\273\277up /etc/openvpn/config/x.sh'
+config refuse "setenv opt"              'setenv opt up /etc/openvpn/config/x.sh'
+config refuse "quote in the path"       'up "/opt/app/bin/oath.sh"/../x.sh'
+config refuse "overlong line"           "$LONG up /etc/openvpn/config/x.sh"
+config refuse "null byte"               'port 1194\0\nup /opt/app/x'
+config refuse "PATH for scripts"        'setenv PATH /etc/openvpn/config'
+for directive in config plugin engine providers pkcs11-providers chroot cd; do
+    config refuse "$directive" "$directive /etc/openvpn/config/x"
+done
+config refuse "log over a script"       'log /opt/app/fw-rules.sh'
+config refuse "log over the up script"  'log up-script.sh'
+config refuse "status through symlink"  'status pki/link'
+config refuse "path with a space"       'status "pki/a /../../../../opt/app/bin/oath.sh"'
+
+printf 'alice@example.org:%s\nbob:%s\ncarol:%s\n' "$SECRET" "$OTHER" "$OTHER" > /etc/openvpn/clients/oath.secrets
+printf 'alice\talice@example.org\nbob\tbob\n' > "$STATE/2fa-names"
+code() { oathtool --totp "$1"; }
+login accept "own name and code"         alice Alice@example.org "$(code $SECRET)"
+login refuse "wrong code"                alice alice@example.org 000000
+login refuse "empty code"                alice alice@example.org ''
+login refuse "unknown user, empty code"  dave  dave ''
+login refuse "empty user"                alice '' "$(code $SECRET)"
+login refuse "pattern as name"           alice '.*' "$(code $SECRET)"
+login refuse "part of a name"            dave  'example.org' "$(code $SECRET)"
+login refuse "name of another cert"      alice bob "$(code $OTHER)"
+login refuse "bound name, unbound cert"  dave  bob "$(code $OTHER)"
+login accept "both not bound yet"        dave  carol "$(code $OTHER)"
+
+[ "$FAILED" = 0 ] && echo "All tests passed"
+exit "$FAILED"

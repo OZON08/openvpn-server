@@ -1,12 +1,12 @@
 # Start from Alpine base image
-FROM alpine:3.24
+FROM alpine:3.25
 LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
 LABEL version="0.6.4"
 
 # Set the working directory to /opt/app
 WORKDIR /opt/app
 
-RUN apk --no-cache --no-progress upgrade && apk --no-cache --no-progress add bash bind-tools oath-toolkit-oathtool curl ip6tables iptables openvpn easy-rsa
+RUN apk --no-cache --no-progress upgrade && apk --no-cache --no-progress add bash oath-toolkit-oathtool curl ip6tables iptables openvpn easy-rsa
 
 #Install Latest RasyRSA Version
 RUN chmod 755 /usr/share/easy-rsa/*
@@ -24,9 +24,9 @@ RUN mkdir -p /opt/app/clients \
 # Add the openssl-easyrsa.cnf file to the easy-rsa directory
 COPY openssl-easyrsa.cnf /opt/app/easy-rsa/
 
-# Strip Windows line endings and make all scripts executable
+# Strip Windows line endings and make all scripts executable, also for nobody
 RUN sed -i 's/\r$//' docker-entrypoint.sh bin/* && \
-    chmod +x docker-entrypoint.sh bin/*
+    chmod 755 docker-entrypoint.sh bin/*
 
 # Expose the OpenVPN port (1194/udp)
 EXPOSE 1194/udp
