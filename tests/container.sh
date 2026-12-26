@@ -69,7 +69,11 @@ config accept "quoted push and comment" 'push "route 10.0.60.0 255.255.255.0"   
 config accept "single quotes"           "push 'dhcp-option DNS 1.1.1.1'"
 config refuse "pool in a UI directory"  'ifconfig-pool-persist pki/ipp.txt'
 config accept "two inline blocks"       '<ca>\nup /x\n plugin /x\n </ca>\n<tls-crypt>\n# 2048 bit key\n</tls-crypt>\nport 1194'
-config refuse "hook after a block"      '<ca>\nMIIB\n </ca> x\nup /etc/openvpn/config/x.sh'
+config refuse "hook after a block"      '<ca>\nMIIB\n </ca>\nup /etc/openvpn/config/x.sh'
+config refuse "text after a block end"  '<ca>\nMIIB\n</ca> x'
+config refuse "tag in a block"          '<ca>\n<tls-crypt>\n</ca>'
+config refuse "indented block end"      "<ca>\\n$(printf '%253s' '')</ca>\\n<key>\\n</ca>\\nlog /opt/app/x\\n<key>\\n</key>"
+config refuse "spaces after a setting"  "port 1194$(printf '%250s' '')"
 config refuse "block without end"       '<ca>\nMIIB'
 config refuse "hook as a block"         '<up>\n/etc/openvpn/config/x.sh\n</up>'
 config refuse "block with a comment"    '<ca> # x\n</ca>'

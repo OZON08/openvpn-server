@@ -72,12 +72,16 @@ parse() {
         fill(harmless, "HARMLESS"); fill(hook, "HOOKS"); fill(writes, "WRITES"); fill(inline, "INLINE")
     }
     NR == 1 { sub(/^\357\273\277/, "") }
-    { gsub(/\r/, " "); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") }
-    # OpenVPN continues reading after 255 characters as if a new line started
+    # OpenVPN continues reading after 255 characters as if a new line started. Spaces count too.
     length($0) > 250 { refuse("longer than 250 characters"); next }
+    { gsub(/\r/, " "); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") }
     /[\001-\010\013-\037]/ { refuse("contains control characters"); next }
     # Same rule as in OpenVPN: the block ends at the first line that starts with the closing tag
-    closing { if (index($0, closing) == 1) closing = ""; next }
+    closing {
+        if ($0 == closing) closing = ""
+        else if (/^</) refuse("only " closing " may start with < in this block")
+        next
+    }
     /^<[a-z0-9-]+>$/ && (substr($0, 2, length($0) - 2) in inline) { closing = "</" substr($0, 2); next }
     /^([#;]|$)/ { next }
     # OpenVPN splits "up"/x into two words and knows escapes. Quotes are only accepted
