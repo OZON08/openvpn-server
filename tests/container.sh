@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for bin/check-config.sh and bin/oath.sh, started by run.sh
+# Unit tests for bin/check-config.sh, bin/check-vars.sh and bin/oath.sh, started by run.sh
 FAILED=0
 CONF=/tmp/server.conf
 STATE=/opt/app/state
@@ -9,12 +9,14 @@ OTHER=fedcba9876543210fedcba98765432
 report() { # name, expected, actual
     [ "$2" = "$3" ] && echo "ok    $1" || { echo "FAIL  $1 (expected $2, got $3)"; FAILED=1; }
 }
-config() { # accept|refuse, name, config text in printf format
-    printf "$3\n" > "$CONF"
-    /opt/app/bin/check-config.sh "$CONF" > /dev/null 2>&1
+check() { # script, accept|refuse, name, file text in printf format
+    printf "$4\n" > "$CONF"
+    "/opt/app/bin/$1" "$CONF" > /dev/null 2>&1
     case $? in 0) got=accept ;; 1) got=refuse ;; *) got=error ;; esac
-    report "config: $2" "$1" "$got"
+    report "$1: $3" "$2" "$got"
 }
+config() { check check-config.sh "$@"; }
+vars() { check check-vars.sh "$@"; }
 login() { # accept|refuse, name, certificate, user, code
     printf '%s\n%s\n' "$4" "$5" > /tmp/pass
     common_name=$3 sh /opt/app/bin/oath.sh /tmp/pass > /dev/null 2>&1 && got=accept || got=refuse
@@ -59,6 +61,15 @@ config refuse "log over a script"       'log /opt/app/fw-rules.sh'
 config refuse "log over the up script"  'log up-script.sh'
 config refuse "status through symlink"  'status pki/link'
 config refuse "path with a space"       'status "pki/a /../../../../opt/app/bin/oath.sh"'
+
+vars accept "usual lines"               '# $(id)\n\nset_var EASYRSA_DN "org"\nset_var EASYRSA_REQ_ORG "Müller & Co (IT)" # note\nset_var EASYRSA_KEY_SIZE 4096'
+vars refuse "command substitution"      'set_var EASYRSA_REQ_CN "x$(id)"'
+vars refuse "backticks"                 'set_var EASYRSA_REQ_CN "x`id`"'
+vars refuse "second command"            'set_var EASYRSA_REQ_CN "x"; id'
+vars refuse "plain command"             'id'
+vars refuse "open quote"                'set_var EASYRSA_REQ_CN "x\nid"'
+vars refuse "path to a program"         'set_var EASYRSA_OPENSSL "/etc/openvpn/config/x.sh"'
+vars refuse "null byte"                 '#\0\nset_var EASYRSA_DN "org"'
 
 printf 'alice@example.org:%s\nbob:%s\ncarol:%s\n' "$SECRET" "$OTHER" "$OTHER" > /etc/openvpn/clients/oath.secrets
 printf 'alice\talice@example.org\nbob\tbob\n' > "$STATE/2fa-names"

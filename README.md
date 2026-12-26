@@ -269,7 +269,8 @@ Scripts run with the rights of the container, not of the host:
 * Without `privileged`, `/proc/sys` is read-only. Set kernel values with `sysctls` in the Compose file instead of `sysctl -w`.
 * `server.conf` may only run `/opt/app/bin/client-disconnect.sh`, `/opt/app/bin/oath.sh`, and your own scripts mounted directly in `/etc/openvpn/` or `/opt/app/`, for example `up /etc/openvpn/up-script.sh`. Do not mount `./:/etc/openvpn` in `openvpn-ui`, it could change these scripts then.
 * These directives are refused: `config`, `plugin`, `engine`, `providers`, `pkcs11-providers`, `chroot`, `cd` other than `/etc/openvpn`, and `setenv` other than `FORWARD_COMPATIBLE`, `UV_*` and `OPENVPN_*`. `log`, `status` and similar files must be in `/var/log/openvpn`, `/run`, `/tmp` or a directory below `/etc/openvpn`.
-* If you need one of them, set `OPENVPN_SKIP_CONFIG_CHECK: "true"` on the `openvpn` service. Everyone who can change `server.conf` in `openvpn-ui` can then run commands as root in this container.
+* When the PKI is created, `config/easy-rsa.vars` may only hold lines like `set_var EASYRSA_REQ_ORG "value"`, without `$`, backticks, `\` or `/` in the value.
+* If you need something that is refused, set `OPENVPN_SKIP_CONFIG_CHECK: "true"` on the `openvpn` service. Everyone who can change these files in `openvpn-ui` can then run commands as root in this container.
 * OpenVPN reads `server.conf` when the container starts. `SIGHUP` does not load changes, restart the container instead.
 * The 2FA name of a certificate is read from `pki/index.txt` when the container starts. Until the next restart, a new certificate works with any 2FA name that is not assigned to another certificate, and the log says so.
 * OpenVPN exits if an `up` script returns an error. Only the exit status of the last command counts, so a failed `ip route add` earlier in the script does not stop the server.

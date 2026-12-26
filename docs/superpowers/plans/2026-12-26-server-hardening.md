@@ -20,6 +20,7 @@ from it, so a later change or `SIGHUP` cannot bypass the check.
 - [x] **2FA:** `bin/oath.sh` matches the name exactly and refuses names that belong to another certificate.
   The entrypoint writes the pairs of certificate and 2FA name from `pki/index.txt`, because `nobody` cannot read that file.
 - [x] **Config check:** `bin/check-config.sh FILE` exits 1 and names each line it refuses.
+- [x] **EasyRSA vars:** `bin/check-vars.sh FILE` accepts only plain `set_var` lines, checked when the PKI is created.
 - [x] **Tests:** `tests/run.sh IMAGE` runs `tests/container.sh` in a throwaway container.
 - [x] **Docs:** `README.md`, `CHANGELOG.md`, `docs/management-unix-socket.md`.
 

@@ -7,6 +7,16 @@ EASY_RSA=/usr/share/easy-rsa
 OPENVPN_DIR=/etc/openvpn
 echo "EasyRSA path: $EASY_RSA OVPN path: $OPENVPN_DIR"
 
+# Checks a copy of a file that openvpn-ui can write. Stops the container if it is refused.
+check() { # script, file
+    if [ "${OPENVPN_SKIP_CONFIG_CHECK:-false}" = true ]; then
+        echo "WARNING: $2 is not checked, openvpn-ui can run commands as root in this container."
+    elif ! "/opt/app/bin/$1" "$2"; then
+        echo 'ERROR: OpenVPN was not started. Correct the file, see "Custom scripts" in the README.' >&2
+        exit 1
+    fi
+}
+
 if [[ ! -f $OPENVPN_DIR/pki/ca.crt ]]; then
     export EASYRSA_BATCH=1 # see https://superuser.com/questions/1331293/easy-rsa-v3-execute-build-ca-and-gen-req-silently
     cd $EASY_RSA
@@ -17,6 +27,7 @@ if [[ ! -f $OPENVPN_DIR/pki/ca.crt ]]; then
 
     # Copy easy-rsa variables (strip CRLF if file was edited on Windows)
     sed 's/\r$//' $OPENVPN_DIR/config/easy-rsa.vars > $EASY_RSA/pki/vars
+    check check-vars.sh "$EASY_RSA/pki/vars"
 
     # Listing env parameters:
     echo "Following EASYRSA variables will be used:"
@@ -140,12 +151,7 @@ mkdir -p "$STATE_DIR"
 
 # OpenVPN starts from a checked copy, so later changes and SIGHUP cannot bypass the check
 install -m 600 "$OPENVPN_DIR/server.conf" "$STATE_DIR/server.conf"
-if [ "${OPENVPN_SKIP_CONFIG_CHECK:-false}" = true ]; then
-    echo 'WARNING: server.conf is not checked, openvpn-ui can run commands as root in this container.'
-elif ! /opt/app/bin/check-config.sh "$STATE_DIR/server.conf"; then
-    echo 'ERROR: OpenVPN was not started. Correct server.conf, see "Custom scripts" in the README.' >&2
-    exit 1
-fi
+check check-config.sh "$STATE_DIR/server.conf"
 
 echo 'Start openvpn process...'
 exec /usr/sbin/openvpn --cd $OPENVPN_DIR --script-security 2 --config $STATE_DIR/server.conf
