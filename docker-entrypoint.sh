@@ -157,6 +157,14 @@ mkdir -p "$STATE_DIR"
 
 # OpenVPN starts from a checked copy, so later changes and SIGHUP cannot bypass the check
 install -m 600 "$OPENVPN_DIR/server.conf" "$STATE_DIR/server.conf"
+# The address pool is in pki by default, where openvpn-ui could replace it by a link. The
+# copy uses the run directory instead and takes over existing addresses once.
+POOL='^([[:space:]]*ifconfig-pool-persist[[:space:]]+)(/etc/openvpn/)?pki/ipp\.txt([[:space:]]|$)'
+if grep -qE "$POOL" "$STATE_DIR/server.conf"; then
+    sed -i -E "s#$POOL#\1$MI_DIR/ipp.txt\3#" "$STATE_DIR/server.conf"
+    [ -e "$MI_DIR/ipp.txt" ] || cp -P "$OPENVPN_DIR/pki/ipp.txt" "$MI_DIR/ipp.txt" 2>/dev/null || true
+    [ ! -L "$MI_DIR/ipp.txt" ] || rm "$MI_DIR/ipp.txt"
+fi
 check check-config.sh "$STATE_DIR/server.conf"
 
 echo 'Start openvpn process...'

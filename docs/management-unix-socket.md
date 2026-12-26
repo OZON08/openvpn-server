@@ -97,6 +97,8 @@ Danach lief die `docker-compose.yml` aus dem Repo mit den Einzel-Mounts und den 
 
 Am 2026-12-26 kam die Prüfung von `server.conf` dazu, getestet mit `alpine:3.25` und OpenVPN 2.7.10 (`tests/run.sh IMAGE`). OpenVPN startet seitdem aus der Kopie `/opt/app/state/server.conf`. Die Neustart-Buttons der UI passen dazu: `SIGTERM` startet den Container neu und liest die Datei neu ein, `SIGUSR1` liest sie wie bisher nicht.
 
+Mit `ozon08/openvpn-ui:dev` auf dem Stand `43543c7` geprüft: Anzeige der OpenVPN-Version, ein in der UI erstelltes Zertifikat verbindet sich, gespeicherte Einstellungen gelten nach dem Neustart über `SIGTERM`. Das Release `v0.9.7.2` der UI passt nicht zu diesem Server: Es sucht Port 2080 und öffnet `run` für GID 1000.
+
 Der Host-Benutzer kann danach nicht mehr direkt in `staticclients` schreiben, das geht nur noch über die UI, im Container oder mit `sudo`.
 
 ## Nicht getestet

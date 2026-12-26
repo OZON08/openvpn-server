@@ -10,7 +10,7 @@ report() { # name, expected, actual
     [ "$2" = "$3" ] && echo "ok    $1" || { echo "FAIL  $1 (expected $2, got $3)"; FAILED=1; }
 }
 check() { # script, accept|refuse, name, file text in printf format
-    printf "$4\n" > "$CONF"
+    printf -- "$4\n" > "$CONF"
     "/opt/app/bin/$1" "$CONF" > /dev/null 2>&1
     case $? in 0) got=accept ;; 1) got=refuse ;; *) got=error ;; esac
     report "$1: $3" "$2" "$got"
@@ -33,7 +33,7 @@ config accept "bundled hook"            'client-disconnect /opt/app/bin/client-d
 config accept "2FA lines of the UI"     'script-security 2\nauth-user-pass-verify /opt/app/bin/oath.sh via-file'
 config accept "comments and CRLF"       '# up /tmp/x\r\n;plugin x\r\nport 1194\r'
 config accept "inline key"              '<ca>\n-----BEGIN CERTIFICATE-----\nMIIB+a/b=\n-----END CERTIFICATE-----\n</ca>'
-config accept "usual files"             'log /var/log/openvpn/openvpn.log\nstatus /var/log/openvpn/s.log 10\nifconfig-pool-persist pki/ipp.txt'
+config accept "usual files"             'log /var/log/openvpn/openvpn.log\nstatus /var/log/openvpn/s.log 10\nifconfig-pool-persist run/ipp.txt'
 config accept "harmless variables"      'setenv FORWARD_COMPATIBLE 1\nsetenv opt block-outside-dns'
 config accept "default DNS script"      'dns-updown disable'
 for hook in up down ipchange route-up route-pre-down client-connect client-disconnect client-crresponse \
@@ -57,7 +57,17 @@ config refuse "PATH for scripts"        'setenv PATH /etc/openvpn/config'
 config refuse "switch off the check"    'setenv OPENVPN_SKIP_CONFIG_CHECK true'
 config refuse "entrypoint as hook"      'up /opt/app/docker-entrypoint.sh'
 config refuse "firewall rules as hook"  'up /opt/app/fw-rules.sh'
-config accept "variables of the hook"   'setenv OPENVPN_UI_URL http://openvpn-ui:8080'
+config refuse "variables of the hook"   'setenv OPENVPN_UI_URL -K/etc/openvpn/config/x'
+config refuse "setenv-safe"             'setenv-safe UI_URL -K/etc/openvpn/config/x'
+config refuse "setenv with dashes"      '--setenv opt up /etc/openvpn/config/x.sh'
+config refuse "no blank after quote"    '"up"/etc/openvpn/config/x.sh'
+config refuse "plugin without blank"    '"plugin"/etc/openvpn/config/x.so'
+config refuse "socket without blank"    'management "/opt/app/bin/oath.sh"unix'
+config refuse "quote after setenv opt"  'setenv opt "up"/etc/openvpn/config/x.sh'
+config refuse "quoted opt"              'setenv "opt" up /etc/openvpn/config/x.sh'
+config accept "quoted push and comment" 'push "route 10.0.60.0 255.255.255.0"   # the client'"'"'s route'
+config accept "single quotes"           "push 'dhcp-option DNS 1.1.1.1'"
+config refuse "pool in a UI directory"  'ifconfig-pool-persist pki/ipp.txt'
 for directive in config plugin engine providers pkcs11-providers chroot cd iproute genkey; do
     config refuse "$directive" "$directive /etc/openvpn/config/x"
 done
