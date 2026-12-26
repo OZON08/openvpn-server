@@ -75,7 +75,7 @@ parse() {
                 value ~ /^(\/etc\/openvpn\/server\.conf|\/opt\/app\/(docker-entrypoint|fw-rules)\.sh)$/)
                 refuse("\"" name "\" may only run bin/client-disconnect.sh, bin/oath.sh or a script directly in /opt/app/ or /etc/openvpn/")
         } else if (name in writes && rest != "") {
-            if (name == "management" && rest ~ /^[^ \t]+[ \t]+[0-9]+([ \t]|$)/) next # TCP address
+            if (name == "management" && rest ~ /^[^ \t"\047]+[ \t]+[0-9]+([ \t]|$)/) next # TCP address
             if (name ~ /^(tmp-dir|tls-export-cert)$/) value = value "/file"
             if (value ~ /^[A-Za-z0-9._\/-]+$/) print "write", NR, value
             else refuse("\"" name "\" has an unsupported path")
