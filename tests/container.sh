@@ -68,7 +68,15 @@ config refuse "quoted opt"              'setenv "opt" up /etc/openvpn/config/x.s
 config accept "quoted push and comment" 'push "route 10.0.60.0 255.255.255.0"   # the client'"'"'s route'
 config accept "single quotes"           "push 'dhcp-option DNS 1.1.1.1'"
 config refuse "pool in a UI directory"  'ifconfig-pool-persist pki/ipp.txt'
-for directive in config plugin engine providers pkcs11-providers chroot cd iproute genkey; do
+config accept "two inline blocks"       '<ca>\nup /x\n plugin /x\n </ca>\n<tls-crypt>\n# 2048 bit key\n</tls-crypt>\nport 1194'
+config refuse "hook after a block"      '<ca>\nMIIB\n </ca> x\nup /etc/openvpn/config/x.sh'
+config refuse "block without end"       '<ca>\nMIIB'
+config refuse "hook as a block"         '<up>\n/etc/openvpn/config/x.sh\n</up>'
+config refuse "block with a comment"    '<ca> # x\n</ca>'
+config accept "port sharing"            'port-share 127.0.0.1 443'
+config refuse "port sharing directory"  'port-share 127.0.0.1 443 /etc/openvpn/config'
+config refuse "unknown setting"         'brand-new-option /x'
+for directive in config plugin engine providers pkcs11-providers chroot cd iproute genkey management-client setcon; do
     config refuse "$directive" "$directive /etc/openvpn/config/x"
 done
 config refuse "log over a script"       'log /opt/app/fw-rules.sh'

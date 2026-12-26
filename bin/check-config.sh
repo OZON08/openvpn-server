@@ -6,6 +6,44 @@ CONF=$1
 OPENVPN_DIR=/etc/openvpn
 FAILED=0
 
+# Settings of OpenVPN 2.7 for a server that cannot run, load or write a file. Everything
+# else is refused, so new or unknown settings are not allowed by accident.
+HARMLESS='
+allow-compression allow-recursive-routing askpass auth auth-gen-token auth-gen-token-secret auth-nocache
+auth-user-pass-optional bcast-buffers bind bind-dev block-ipv6 block-outside-dns ca capath ccd-exclusive cert cipher
+client-cert-not-required client-config-dir client-nat client-to-client comp-lzo comp-noadapt compat-mode compat-names
+compress connect-freq connect-freq-initial connect-retry connect-retry-max connect-timeout crl-verify daemon
+data-ciphers data-ciphers-fallback dev dev-node dev-type dh dhcp-option disable-dco disable-occ down-pre duplicate-cn
+ecdh-curve echo errors-to-stderr explicit-exit-notify extra-certs fast-io float force-tls-key-material-export fragment
+group hand-window hash-size ifconfig ifconfig-ipv6 ifconfig-ipv6-pool ifconfig-noexec ifconfig-nowarn ifconfig-pool
+ifconfig-push-constraint ignore-unknown-option inactive keepalive key key-derivation key-direction
+keying-material-exporter link-mtu lladdr local lport machine-readable-output management-client-auth
+management-client-group management-client-user management-forget-disconnect management-hold management-log-cache
+management-signal mark max-clients max-packet-size max-routes max-routes-per-client mlock mode mssfix mtu-disc
+mtu-dynamic mtu-test multihome mute mute-replay-warnings ncp-ciphers nice no-name-remapping no-replay nobind
+ns-cert-type opt-verify passtos peer-fingerprint persist-key persist-local-ip persist-remote-ip persist-tun ping
+ping-exit ping-restart ping-timer-rem pkcs12 port prng proto proto-force protocol-flags push push-peer-info
+push-remove push-reset rcvbuf remap-usr1 remote-cert-eku remote-cert-ku remote-cert-tls reneg-bytes reneg-pkts
+reneg-sec replay-window resolv-retry route route-delay route-gateway route-ipv6 route-ipv6-gateway route-metric
+route-noexec route-table rport script-security server server-bridge server-ipv6 session-timeout shaper sndbuf
+socket-flags stale-routes-check status-version suppress-timestamps syslog tcp-nodelay tcp-queue-limit tls-auth
+tls-cert-profile tls-cipher tls-ciphersuites tls-crypt tls-crypt-v2 tls-crypt-v2-max-age tls-exit tls-groups
+tls-server tls-timeout tls-version-max tls-version-min topology tran-window tun-ipv6 tun-mtu tun-mtu-extra tun-mtu-max
+txqueuelen udp-mtu up-delay up-restart use-prediction-resistance user username-as-common-name verb verify-client-cert
+verify-hash verify-x509-name vlan-accept vlan-pvid vlan-tagging x509-track x509-username-field'
+# These run a script
+HOOKS='
+up down ipchange route-up route-pre-down client-connect client-disconnect client-crresponse learn-address
+auth-user-pass-verify tls-verify tls-crypt-v2-verify dns-updown'
+# These write a file, or replace one by a socket
+WRITES='
+log log-append status writepid ifconfig-pool-persist replay-persist management tmp-dir tls-export-cert'
+# Settings whose content can be part of server.conf, such as <ca>
+INLINE='
+auth-gen-token-secret ca cert crl-verify dh extra-certs key peer-fingerprint pkcs12 tls-auth tls-crypt tls-crypt-v2
+verify-hash'
+export HARMLESS HOOKS WRITES INLINE
+
 refuse() { # line number, reason
     echo "ERROR: server.conf line $1: $2" >&2
     FAILED=1
@@ -28,21 +66,19 @@ parse() {
     }
     function shift() { sub(/^[^ \t]+[ \t]*/, "", rest) }
     function first(    word) { word = rest; sub(/[ \t].*/, "", word); word = plain(word); sub(/^--/, "", word); return word }
+    function fill(set, variable,    list, i) { split(ENVIRON[variable], list); for (i in list) set[list[i]] }
     function refuse(reason) { print "refuse", NR, reason }
     BEGIN {
-        split("up down ipchange route-up route-pre-down client-connect client-disconnect client-crresponse " \
-              "learn-address auth-user-pass-verify tls-verify tls-crypt-v2-verify dns-updown", list, " ")
-        for (i in list) hook[list[i]]
-        split("config plugin engine providers pkcs11-providers chroot cd iproute genkey setenv-safe", list2, " ")
-        for (i in list2) forbidden[list2[i]]
-        split("log log-append status writepid ifconfig-pool-persist replay-persist management tmp-dir tls-export-cert", list3, " ")
-        for (i in list3) writes[list3[i]]
+        fill(harmless, "HARMLESS"); fill(hook, "HOOKS"); fill(writes, "WRITES"); fill(inline, "INLINE")
     }
     NR == 1 { sub(/^\357\273\277/, "") }
     { gsub(/\r/, " "); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") }
     # OpenVPN continues reading after 255 characters as if a new line started
     length($0) > 250 { refuse("longer than 250 characters"); next }
     /[\001-\010\013-\037]/ { refuse("contains control characters"); next }
+    # Same rule as in OpenVPN: the block ends at the first line that starts with the closing tag
+    closing { if (index($0, closing) == 1) closing = ""; next }
+    /^<[a-z0-9-]+>$/ && (substr($0, 2, length($0) - 2) in inline) { closing = "</" substr($0, 2); next }
     /^([#;]|$)/ { next }
     # OpenVPN splits "up"/x into two words and knows escapes. Quotes are only accepted
     # around a whole argument, so that this script and OpenVPN see the same words.
@@ -64,9 +100,9 @@ parse() {
         }
         name = first(); shift()
         value = argument(rest)
-        if (name in forbidden) {
-            if (name != "cd" || value != "/etc/openvpn") refuse("\"" name "\" is not allowed")
-        } else if (name in hook) {
+        if (name in harmless || name == "cd" && value == "/etc/openvpn") next
+        if (name == "port-share" && rest ~ /^[^ \t"\047]+[ \t]+[0-9]+([ \t]+[#;].*)?$/) next # third argument is a directory
+        if (name in hook) {
             if (name == "dns-updown" && value ~ /^(force|disable)$/) next
             sub(/[ \t].*/, "", value)
             # openvpn-ui owns server.conf, which could start with a shebang. The other
@@ -79,8 +115,9 @@ parse() {
             if (name ~ /^(tmp-dir|tls-export-cert)$/) value = value "/file"
             if (value ~ /^[A-Za-z0-9._\/-]+$/) print "write", NR, value
             else refuse("\"" name "\" has an unsupported path")
-        }
-    }' "$CONF"
+        } else refuse("\"" name "\" is not an allowed setting")
+    }
+    END { if (closing) refuse(closing " is missing") }' "$CONF"
 }
 
 tr -d '\0' < "$CONF" | cmp -s - "$CONF" || refuse 0 "file contains null bytes"

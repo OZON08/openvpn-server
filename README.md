@@ -130,6 +130,14 @@ Fast Docker container with OpenVPN Server living inside.
 
 For easy **OpenVPN Server** management install [**OpenVPN-UI**](https://github.com/ozon08/openvpn-ui).
 
+### Software bill of materials
+
+Every image built since `v0.6.4` has an SBOM in SPDX format and a provenance record attached. Show the package list with:
+
+```shell
+docker buildx imagetools inspect ozon08/openvpn-server:latest --format '{{ json .SBOM }}'
+```
+
 ## Container deployment details
 
 ### Credentials
@@ -268,7 +276,7 @@ Scripts run with the rights of the container, not of the host:
 
 * Without `privileged`, `/proc/sys` is read-only. Set kernel values with `sysctls` in the Compose file instead of `sysctl -w`.
 * `server.conf` may only run `/opt/app/bin/client-disconnect.sh`, `/opt/app/bin/oath.sh`, and your own scripts mounted directly in `/etc/openvpn/` or `/opt/app/`, for example `up /etc/openvpn/up-script.sh`. Do not mount `./:/etc/openvpn` in `openvpn-ui`, it could change these scripts then.
-* These directives are refused: `config`, `plugin`, `engine`, `providers`, `pkcs11-providers`, `chroot`, `genkey`, `cd` other than `/etc/openvpn`, and `setenv` other than `FORWARD_COMPATIBLE` and `UV_*`. Set variables for your scripts in the Compose file. Quotes must enclose a whole argument, and backslashes are refused. `log`, `status` and similar files must be in `/var/log/openvpn`, `/run`, `/tmp` or a directory below `/etc/openvpn` that `openvpn-ui` cannot write. The address pool `pki/ipp.txt` is moved to `run/ipp.txt` automatically.
+* Only known settings of OpenVPN 2.7 that cannot run, load or write files are accepted; the list is in `bin/check-config.sh`. Settings for clients or Windows, `config`, `plugin`, `engine`, `providers`, `pkcs11-*` and `chroot` are refused, as is `setenv` other than `FORWARD_COMPATIBLE` and `UV_*`. Set variables for your scripts in the Compose file. Quotes must enclose a whole argument, and backslashes are refused. `log`, `status` and similar files must be in `/var/log/openvpn`, `/run`, `/tmp` or a directory below `/etc/openvpn` that `openvpn-ui` cannot write. The address pool `pki/ipp.txt` is moved to `run/ipp.txt` automatically.
 * When the PKI is created, `config/easy-rsa.vars` may only hold lines like `set_var EASYRSA_REQ_ORG "value"`, without `$`, backticks, `\` or `/` in the value.
 * If you need something that is refused, set `OPENVPN_SKIP_CONFIG_CHECK: "true"` on the `openvpn` service. Everyone who can change these files in `openvpn-ui` can then run commands as root in this container.
 * OpenVPN reads `server.conf` when the container starts. `SIGHUP` does not load changes, restart the container instead.
