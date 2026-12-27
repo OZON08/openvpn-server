@@ -9,6 +9,7 @@
 
 ### Neu
 
+- **Version für die Oberfläche** (`Dockerfile`, `docker-entrypoint.sh`): Der Server legt seine Version beim Start in `run/version` ab. Eine passende `openvpn-ui` zeigt sie auf der Startseite.
 - **Anleitung zum Mitentwickeln**: `CONTRIBUTING.md`, `SECURITY.md` und Vorlagen für Issues und Pull Requests
 
 ## [v0.6.4]

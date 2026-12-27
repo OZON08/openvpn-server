@@ -1,7 +1,9 @@
 # Start from Alpine base image
 FROM alpine:3.25
 LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
-LABEL version="0.6.4"
+# Version of the release, also shown by openvpn-ui
+ARG VERSION=0.6.4
+LABEL version="$VERSION"
 
 # Set the working directory to /opt/app
 WORKDIR /opt/app
@@ -26,7 +28,8 @@ COPY openssl-easyrsa.cnf /opt/app/easy-rsa/
 
 # Strip Windows line endings and make all scripts executable, also for nobody
 RUN sed -i 's/\r$//' docker-entrypoint.sh bin/* && \
-    chmod 755 docker-entrypoint.sh bin/*
+    chmod 755 docker-entrypoint.sh bin/* && \
+    echo "$VERSION" > version
 
 # Expose the OpenVPN port (1194/udp)
 EXPOSE 1194/udp

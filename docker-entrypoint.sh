@@ -117,6 +117,8 @@ mkdir -p "$MI_DIR"
 chown 0:"${OPENVPN_MI_GID:-61194}" "$MI_DIR" # the host directory can belong to any user
 chmod 750 "$MI_DIR"
 rm -f "$MI_DIR/mi.sock" # a stale socket would pass the healthcheck without a listener
+rm -f "$MI_DIR/version" # could be a link from the time before this directory belonged to root
+install -m 644 /opt/app/version "$MI_DIR/version" # openvpn-ui shows it on the start page
 # Move existing configs off the old TCP port, once the directory is shared with the UI
 MI_LEGACY='^management[[:space:]]+[^[:space:]]+[[:space:]]+2080([[:space:]].*)?$'
 if grep -q " $MI_DIR " /proc/mounts && grep -qE "$MI_LEGACY" "$OPENVPN_DIR/server.conf"; then

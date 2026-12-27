@@ -34,7 +34,7 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 | `./staticclients` | Static IP assignments per client |
 | `./log` | OpenVPN log files |
 | `./server.conf` | OpenVPN server configuration |
-| `./run` | Management socket, shared with OpenVPN UI |
+| `./run` | Management socket and version of this image, shared with OpenVPN UI |
 
 ## Security highlights (v0.6.4)
 
