@@ -2,10 +2,14 @@
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Nächtliche Sicherheitsfixes für das veröffentlichte Image**: Ein Lauf in `openvpn-ui` sucht bekannte Lücken, baut das Image neu und veröffentlicht es erst nach bestandenen Tests. Dafür gibt es das Tag `0.6`.
+- **Tests vor jedem Release**: `tests/run.sh` läuft jetzt auf GitHub.
+
 ### Neu
 
 - **Anleitung zum Mitentwickeln**: `CONTRIBUTING.md`, `SECURITY.md` und Vorlagen für Issues und Pull Requests
-- **Tests auf GitHub**: `tests/run.sh` läuft für Pull Requests, `main` und vor jedem Release
 
 ## [v0.6.4]
 
