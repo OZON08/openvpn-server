@@ -132,10 +132,12 @@ For easy **OpenVPN Server** management install [**OpenVPN-UI**](https://github.c
 
 ### Software bill of materials
 
+**Tags:** use `0.6` on servers. It moves to every 0.6 release and to rebuilds with security fixes. `0.6.4` stays on this version. It gets updated Alpine packages only while it is the newest version, so it gets no fixes after the next release. A tag with a date after the version never changes, so you can go back to it. It exists from the first rebuild of a version on. A nightly run in [openvpn-ui](https://github.com/OZON08/openvpn-ui#image-tags-and-security-updates) scans the image, and moves the tags only after the rebuilt image passed the tests. Your server does not update itself, so run `docker compose pull` and recreate the containers.
+
 Every image built since `v0.6.4` has an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
 ```shell
-docker buildx imagetools inspect ozon08/openvpn-server:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ozon08/openvpn-server:0.6 --format '{{ json .SBOM }}'
 ```
 
 ## Container deployment details
@@ -164,7 +166,7 @@ services:
        container_name: openvpn
        # To build your own image, uncomment the next line, comment "image:" and run "docker compose build"
        # build: .
-       image: ozon08/openvpn-server:latest
+       image: ozon08/openvpn-server:0.6
        ports:
           - "1194:1194/udp"   # openvpn UDP port
          # - "1194:1194/tcp"   # openvpn TCP port
@@ -199,7 +201,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:latest
+       image: ozon08/openvpn-ui:0.9
        environment:
            - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
            - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}
@@ -332,7 +334,7 @@ docker run --interactive --tty --rm \
   -v ./fw-rules.sh:/opt/app/fw-rules.sh:ro \
   -v ./server.conf:/etc/openvpn/server.conf \
   -v ./run:/etc/openvpn/run \
-  ozon08/openvpn-server:latest
+  ozon08/openvpn-server:0.6
 ```
 
 ### Run the OpenVPN-UI image
@@ -353,7 +355,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME="${OPENVPN_ADMIN_USERNAME}" \
   -e OPENVPN_ADMIN_PASSWORD="${OPENVPN_ADMIN_PASSWORD}" \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:latest
+  ozon08/openvpn-ui:0.9
 ```
 
 > Credentials are read from your shell environment. Make sure to `export` them or source your `.env` file first.
@@ -576,3 +578,7 @@ echo "ifconfig-push 10.0.71.2 255.255.255.0" > ~/openvpn/staticclients/Slava
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Logs.png" alt="OpenVPN-UI Logs screen" width="1000" border="1" />
 
 [![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/ozon)
+
+## Contributing
+
+Help is welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
