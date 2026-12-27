@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Without this, an older build that finishes last would replace the newer image
+concurrency:
+  group: dev-image
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
