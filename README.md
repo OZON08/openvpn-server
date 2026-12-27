@@ -12,6 +12,23 @@ Fast Docker container with OpenVPN Server living inside.
 
 ## Important changes
 
+### Release `v0.6.5`
+
+#### New
+
+* The container writes the version of the image to `run/version` at each start. `openvpn-ui` 0.9.10 and newer show it on the start page.
+* The tag `0.6` always points to the newest 0.6 release. The Compose files use it instead of `latest`.
+
+#### Security
+
+* The image is tested before each release. A nightly run looks for known vulnerabilities. Publishing the fixed images automatically is not switched on yet.
+
+#### Upgrade notes
+
+* From 0.6.4, only the image changes. Pull it and recreate the `openvpn` container, clients reconnect after a short interruption. Containers with `network_mode: service:openvpn` must be recreated together with `openvpn`.
+* From an earlier version, follow the notes of 0.6.4 below.
+* After going back to 0.6.4, `openvpn-ui` keeps showing 0.6.5 until you delete `run/version`.
+
 ### Release `v0.6.4`
 
 #### Security
@@ -132,7 +149,7 @@ For easy **OpenVPN Server** management install [**OpenVPN-UI**](https://github.c
 
 ### Software bill of materials
 
-**Tags:** use `0.6` on servers. It moves to every 0.6 release and to rebuilds with security fixes. `0.6.4` stays on this version. It gets updated Alpine packages only while it is the newest version, so it gets no fixes after the next release. A tag with a date after the version never changes, so you can go back to it. It exists from the first rebuild of a version on. A nightly run in [openvpn-ui](https://github.com/OZON08/openvpn-ui#image-tags-and-security-updates) scans the image, and moves the tags only after the rebuilt image passed the tests. Your server does not update itself, so run `docker compose pull` and recreate the containers.
+**Tags:** use `0.6` on servers. It moves to every 0.6 release and to rebuilds with security fixes. `0.6.5` stays on this version. It gets updated Alpine packages only while it is the newest version, so it gets no fixes after the next release. A tag with a date after the version never changes, so you can go back to it. It exists from the first rebuild of a version on. A nightly run in [openvpn-ui](https://github.com/OZON08/openvpn-ui#image-tags-and-security-updates) scans the image, and moves the tags only after the rebuilt image passed the tests. Your server does not update itself, so run `docker compose pull` and recreate the containers.
 
 Every image built since `v0.6.4` has an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
