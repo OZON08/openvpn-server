@@ -2,14 +2,18 @@
 
 ## [Unveröffentlicht]
 
+## [v0.6.5]
+
+> **Update:** Von 0.6.4 aus ändert sich nur das Image. PKI, Clients und `server.conf` bleiben unverändert, die Clients verbinden sich nach einer kurzen Unterbrechung neu.
+
 ### Sicherheit
 
-- **Nächtliche Sicherheitsfixes für das veröffentlichte Image**: Ein Lauf in `openvpn-ui` sucht bekannte Lücken, baut das Image neu und veröffentlicht es erst nach bestandenen Tests. Dafür gibt es das Tag `0.6`.
+- **Nächtliche Sicherheitsfixes für das veröffentlichte Image**: Ein Lauf in `openvpn-ui` sucht bekannte Lücken, baut das Image neu und veröffentlicht es erst nach bestandenen Tests. Dafür gibt es das Tag `0.6`, das jetzt auch in den Compose-Dateien steht. Das automatische Veröffentlichen ist noch nicht eingeschaltet.
 - **Tests vor jedem Release**: `tests/run.sh` läuft jetzt auf GitHub.
 
 ### Neu
 
-- **Version für die Oberfläche** (`Dockerfile`, `docker-entrypoint.sh`): Der Server legt seine Version beim Start in `run/version` ab. Eine passende `openvpn-ui` zeigt sie auf der Startseite.
+- **Version für die Oberfläche** (`Dockerfile`, `docker-entrypoint.sh`): Der Server legt seine Version beim Start in `run/version` ab. `openvpn-ui` ab 0.9.10 zeigt sie auf der Startseite.
 - **Anleitung zum Mitentwickeln**: `CONTRIBUTING.md`, `SECURITY.md` und Vorlagen für Issues und Pull Requests
 
 ## [v0.6.4]

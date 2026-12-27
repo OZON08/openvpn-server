@@ -36,7 +36,7 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 | `./server.conf` | OpenVPN server configuration |
 | `./run` | Management socket and version of this image, shared with OpenVPN UI |
 
-## Security highlights (v0.6.4)
+## Security highlights
 
 - `privileged: true` removed from the openvpn container — Docker's default seccomp/AppArmor profiles are active, restricting dangerous syscalls (defense-in-depth vs. CVE-2026-31431 / Copy Fail and similar kernel LPEs)
 - `tls-auth` enforced server-side — packets without valid HMAC are dropped
@@ -50,6 +50,7 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 
 | Tag | Description |
 | --- | --- |
+| `0.6` | Newest 0.6 release, recommended for servers |
 | `latest`, `0.6.x` | Releases for amd64, arm64 and arm/v7, built from a Git tag |
 | `dev` | Current `main` branch for amd64, not for production |
 
