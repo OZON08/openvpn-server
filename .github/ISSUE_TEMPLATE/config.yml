@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/OZON08/openvpn-server/security/advisories/new
+    about: Please report security problems privately, not as an issue.
+  - name: Problems with the web interface
+    url: https://github.com/OZON08/openvpn-ui/issues
+    about: The web interface has its own repository.

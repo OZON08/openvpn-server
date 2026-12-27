@@ -576,3 +576,7 @@ echo "ifconfig-push 10.0.71.2 255.255.255.0" > ~/openvpn/staticclients/Slava
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Logs.png" alt="OpenVPN-UI Logs screen" width="1000" border="1" />
 
 [![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/ozon)
+
+## Contributing
+
+Help is welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).

@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unveröffentlicht]
+
+### Neu
+
+- **Anleitung zum Mitentwickeln**: `CONTRIBUTING.md`, `SECURITY.md` und Vorlagen für Issues und Pull Requests
+- **Tests auf GitHub**: `tests/run.sh` läuft für Pull Requests, `main` und vor jedem Release
+
 ## [v0.6.4]
 
 ### Sicherheit
