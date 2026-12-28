@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for bin/check-config.sh, bin/check-vars.sh and bin/oath.sh, started by run.sh
+# Unit tests for bin/access.sh, bin/check-config.sh, bin/check-vars.sh and bin/oath.sh, started by run.sh
 FAILED=0
 CONF=/tmp/server.conf
 STATE=/opt/app/state
@@ -121,6 +121,90 @@ login refuse "part of a name"            dave  'example.org' "$(code $SECRET)"
 login refuse "name of another cert"      alice bob "$(code $OTHER)"
 login refuse "bound name, unbound cert"  dave  bob "$(code $OTHER)"
 login accept "both not bound yet"        dave  carol "$(code $OTHER)"
+
+# Access rights per IP range. The container has its own firewall and no network.
+export TRUST_SUB=10.0.70.0/24 GUEST_SUB=10.0.71.0/24 HOME_SUB=192.168.88.0/24,192.168.99.0/24
+RIGHTS=/etc/openvpn/config/access.conf
+RUN=/etc/openvpn/run
+access() { timeout 5 /opt/app/bin/access.sh start > /tmp/access.log 2>&1; }
+state() { sed -n "s/^$1 //p" "$RUN/access.state" 2> /dev/null; }
+sum() { sha256sum "$1" | cut -d ' ' -f 1; }
+reset() { rm -rf "$RIGHTS" "$RUN"/access.*; iptables -F; }
+rules() { # chain, start of the source address
+    iptables -S "RIGHTS_$1" 2> /dev/null | sed -n "s/^-A RIGHTS_$1 //p" | grep -F -- "$2"
+}
+rights() { # accept|refuse, name, file text in printf format
+    reset
+    printf -- "$3" > "$RIGHTS"
+    access; local status=$?
+    case "$status $(state file) $(state error)" in
+        "0 $(sum "$RIGHTS") ") got=accept ;;
+        "0 - "?*) got=refuse ;;
+        *) got="exit $status" ;;
+    esac
+    report "rights: $2" "$1" "$got"
+}
+rights accept "one range"               '10.0.70.50 10.0.70.99 home\n'
+rights accept "comments and CRLF"       '# note\r\n\r\n10.0.71.2 10.0.71.254 internet\r\n'
+rights accept "single address"          '10.0.70.5 10.0.70.5 internet'
+rights accept "empty file"              ''
+rights accept "500 lines"               "$(printf '#\\n%.0s' {1..500})"
+rights refuse "501 lines"               "$(printf '#\\n%.0s' {1..501})"
+rights refuse "wrong order"             '10.0.70.99 10.0.70.50 home\n'
+rights refuse "number above 255"        '10.0.70.5 10.0.70.300 home\n'
+rights refuse "leading zero"            '010.0.70.5 10.0.70.6 home\n'
+rights refuse "three numbers"           '10.0.70 10.0.70.6 home\n'
+rights refuse "IPv6"                    'fd00::1 fd00::2 home\n'
+rights refuse "unknown right"           '10.0.70.5 10.0.70.6 full\n'
+rights refuse "right in capitals"       '10.0.70.5 10.0.70.6 HOME\n'
+rights refuse "no right"                '10.0.70.5 10.0.70.6\n'
+rights refuse "fourth word"             '10.0.70.5 10.0.70.6 home x\n'
+rights refuse "command"                 '10.0.70.5 10.0.70.6 home;id\n'
+rights refuse "option of iptables"      '10.0.70.5 10.0.70.6 home -j ACCEPT\n'
+rights refuse "null byte"               '#\0\n10.0.70.5 10.0.70.6 home\n'
+rights refuse "large file"              "#$(printf 'x%.0s' {1..65600})"
+rights refuse "one wrong line"          '10.0.70.50 10.0.70.99 home\n10.0.70.5 home\n'
+report "rights: number of the wrong line" "line 2" "$(state error)"
+report "rights: nothing of a refused file" "" "$(rules FWD 10.0.70)"
+
+echo 'top secret' > /etc/openvpn/pki/secret
+unusual() { # name, command that creates the file
+    reset; eval "$2"; access; status=$?
+    report "rights: $1" "0 file" "$status $(state error)"
+    grep -rqs secret /tmp/access.log "$RUN" && report "rights: $1 stays secret" no yes
+}
+unusual "link"      'ln -s /etc/openvpn/pki/secret "$RIGHTS"'
+unusual "dead link" 'ln -s /nowhere "$RIGHTS"'
+unusual "directory" 'mkdir "$RIGHTS"'
+unusual "FIFO"      'mkfifo "$RIGHTS"'
+
+apply() { reset; printf -- "$1" > "$RIGHTS"; access; }
+blocks() { rules FWD '-o tun+ -j DROP' | sed 's/^-s \([^ ]*\) .*/\1/' | tr '\n' ' '; }
+apply '10.0.70.50 10.0.70.99 home\n'
+report "rights: blocks of a range" "10.0.70.50/31 10.0.70.52/30 10.0.70.56/29 10.0.70.64/27 10.0.70.96/30 " "$(blocks)"
+REPLY_RULE='-m conntrack --ctstate RELATED,ESTABLISHED --ctdir REPLY -j RETURN'
+report "rights: answers come first" "$REPLY_RULE|$REPLY_RULE" "$(rules FWD -j | head -1)|$(rules IN -j | head -1)"
+report "rights: only home network" "-s 10.0.70.64/27 -o tun+ -j DROP
+-s 10.0.70.64/27 -d 192.168.88.0/24 -j RETURN
+-s 10.0.70.64/27 -d 192.168.99.0/24 -j RETURN
+-s 10.0.70.64/27 -j DROP" "$(rules FWD 10.0.70.64/27)"
+report "rights: home may use the server" "" "$(rules IN 10.0.70)"
+apply '10.0.71.2 10.0.71.254 internet\n'
+report "rights: number of blocks" 13 "$(blocks | wc -w)"
+report "rights: only internet" "-s 10.0.71.64/26 -o tun+ -j DROP
+$(printf -- '-s 10.0.71.64/26 -d %s -j DROP\n' 192.168.88.0/24 192.168.99.0/24 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16)" "$(rules FWD 10.0.71.64/26)"
+report "rights: only DNS on the server" "-s 10.0.71.64/26 -p udp -m udp --dport 53 -j RETURN
+-s 10.0.71.64/26 -p tcp -m tcp --dport 53 -j RETURN
+-s 10.0.71.64/26 -j DROP" "$(rules IN 10.0.71.64/26)"
+report "rights: nothing is allowed for good" "" "$(rules FWD ACCEPT; rules IN ACCEPT)"
+apply '0.0.0.0 255.255.255.255 home\n'
+report "rights: all addresses" "0 -o tun+ -j DROP" "$? $(rules FWD '-o tun+')"
+report "rights: state" "version $(cat /opt/app/version)
+trust $TRUST_SUB
+guest $GUEST_SUB
+home $HOME_SUB
+file $(sum "$RIGHTS")" "$(cat "$RUN/access.state" 2> /dev/null)"
+report "rights: modes" "644 600" "$(stat -c %a "$RUN/access.state" "$RUN/access.conf" 2> /dev/null | xargs)"
 
 [ "$FAILED" = 0 ] && echo "All tests passed"
 exit "$FAILED"

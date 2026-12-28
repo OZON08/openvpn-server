@@ -12,4 +12,5 @@ if [ -z "$FILE" ] || [ "$FILE" != "$LABEL" ]; then
 fi
 echo "ok    version file: $FILE"
 
-exec docker run --rm --network none --entrypoint bash -v "$PWD/container.sh:/container.sh:ro" "$IMAGE" /container.sh
+# The firewall rules need NET_ADMIN. They only apply to the network of this container.
+exec docker run --rm --network none --cap-add NET_ADMIN --entrypoint bash -v "$PWD/container.sh:/container.sh:ro" "$IMAGE" /container.sh
