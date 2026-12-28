@@ -218,7 +218,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.10
+       image: ozon08/openvpn-ui:0.11
        environment:
            - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
            - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}
@@ -372,7 +372,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME="${OPENVPN_ADMIN_USERNAME}" \
   -e OPENVPN_ADMIN_PASSWORD="${OPENVPN_ADMIN_PASSWORD}" \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:0.10
+  ozon08/openvpn-ui:0.11
 ```
 
 > Credentials are read from your shell environment. Make sure to `export` them or source your `.env` file first.
@@ -522,7 +522,7 @@ To share internet over VPN with specific **Guest** clients while restricting acc
 <img src="https://github.com/d3vilh/raspberry-gateway/blob/master/images/OVPN_VLANs.png" alt="OpenVPN Subnets" width="700" border="1" />
 </p>
 
-To assign a subnet policy to a specific client, define a static IP address during profile/certificate creation by filling in the `"Static IP (optional)"` field on the `"Certificates"` page.
+To assign a subnet policy to a specific client, choose a static IP address when you create the certificate on the `"Certificates"` page of `openvpn-ui`, or change it there later with the button `"Change IP"`. Named [IP ranges](https://github.com/OZON08/openvpn-ui#ip-ranges) help to pick a free one.
 
 > By default all clients have full access, so you don't need to configure a static IP for your own devices — they will always land in the **Trusted** subnet.
 
