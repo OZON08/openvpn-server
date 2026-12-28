@@ -8,7 +8,7 @@
 
 ### Geändert
 
-- **`openvpn-ui` 0.10 in den Vorlagen** (`docker-compose.yml`, `README.md`): Das Tag `0.9` bleibt bei 0.9.11 stehen und bekommt keine Sicherheitsfixes mehr. Bitte in der eigenen Compose-Datei auf `ozon08/openvpn-ui:0.10` ändern. Neu darin ist die Zwei-Faktor-Anmeldung für die Oberfläche. Ihre Datei `db/2fa.key` gehört mit ins Backup.
+- **`openvpn-ui` 0.11 in den Vorlagen** (`docker-compose.yml`, `README.md`): Die Tags `0.9` und `0.10` bleiben bei 0.9.11 und 0.10.1 stehen und bekommen keine Sicherheitsfixes mehr. Bitte in der eigenen Compose-Datei auf `ozon08/openvpn-ui:0.11` ändern. Neu sind IP-Bereiche mit änderbaren festen Adressen und die Zwei-Faktor-Anmeldung für die Oberfläche. Deren Datei `db/2fa.key` gehört mit ins Backup.
 
 ## [v0.6.5]
 
