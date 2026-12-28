@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **Anleitung für feste IPs im Gäste-Netz** (`README.md`): Dateien in `staticclients` mit einer Adresse außerhalb des `server`-Netzes, etwa `10.0.71.2`, brauchen zusätzlich `push "route-gateway 10.0.71.1"`. Ohne diese Zeile verbindet sich der Client, sein Datenverkehr läuft aber am VPN vorbei. Vorhandene Dateien bitte prüfen und ergänzen, die Zeile gilt ab der nächsten Verbindung. Zertifikate und `.ovpn`-Dateien bleiben unverändert.
+
 ### Geändert
 
 - **`openvpn-ui` 0.10 in den Vorlagen** (`docker-compose.yml`, `README.md`): Das Tag `0.9` bleibt bei 0.9.11 stehen und bekommt keine Sicherheitsfixes mehr. Bitte in der eigenen Compose-Datei auf `ozon08/openvpn-ui:0.10` ändern. Neu darin ist die Zwei-Faktor-Anmeldung für die Oberfläche. Ihre Datei `db/2fa.key` gehört mit ins Backup.

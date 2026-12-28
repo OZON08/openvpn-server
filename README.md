@@ -557,8 +557,13 @@ sudo docker restart openvpn
 To define a static IP, go to the `~/openvpn/staticclients` directory and create a text file named after your client. Insert `ifconfig-push` with the desired static IP and mask:
 
 ```shell
-echo "ifconfig-push 10.0.71.2 255.255.255.0" > ~/openvpn/staticclients/Slava
+cat > ~/openvpn/staticclients/Slava <<'EOF'
+ifconfig-push 10.0.71.2 255.255.255.0
+push "route-gateway 10.0.71.1"
+EOF
 ```
+
+> The second line is needed for every address outside the `server` network. Without it, the client connects but cannot reach the gateway `10.0.70.1`, sets no routes, and **its traffic does not use the VPN**. Leave the line out for addresses in `10.0.70.0/24`.
 
 > By default all clients have full access, so you don't need to configure static IPs for your own devices.
 
