@@ -218,7 +218,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.9
+       image: ozon08/openvpn-ui:0.10
        environment:
            - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
            - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}
@@ -372,7 +372,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME="${OPENVPN_ADMIN_USERNAME}" \
   -e OPENVPN_ADMIN_PASSWORD="${OPENVPN_ADMIN_PASSWORD}" \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:0.9
+  ozon08/openvpn-ui:0.10
 ```
 
 > Credentials are read from your shell environment. Make sure to `export` them or source your `.env` file first.
