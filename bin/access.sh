@@ -105,14 +105,16 @@ confirm() {
     [ "$state" != "$(cat "$STATE" 2> /dev/null)" ] || return 0
     printf '%s\n' "$state" > "$STATE.new" && chmod 644 "$STATE.new" && mv "$STATE.new" "$STATE"
     if [ -n "$ERROR" ]; then
-        echo "WARNING: access rights per IP range: error in config/access.conf ($ERROR). The last ones still apply." >&2
+        [ "$file" = - ] && state='No rights per range apply.' || state='The last ones still apply.'
+        echo "WARNING: access rights per IP range: error in config/access.conf ($ERROR). $state" >&2
     else
         echo "Access rights per IP range: $count restricted."
     fi
 }
 
+# Fails if the wanted rights cannot be applied and no earlier ones can replace them
 start() {
-    local chain problem
+    local chain problem failed=0
     rm -f "$STATE" "$STATE.new"
     [ ! -L "$ACTIVE" ] || rm "$ACTIVE"
     for chain in FORWARD:RIGHTS_FWD INPUT:RIGHTS_IN; do
@@ -123,11 +125,11 @@ start() {
     take
     if [ "$FOUND" = none ] || [ -n "$ERROR" ]; then
         problem=$ERROR
-        [ ! -f "$ACTIVE" ] || load "$ACTIVE"
+        if [ -f "$ACTIVE" ]; then load "$ACTIVE"; else [ -z "$problem" ]; fi || failed=1
         ERROR=${ERROR:-$problem}
     fi
     confirm
-    [ "$ERROR" != firewall ]
+    return "$failed"
 }
 
 watch() {

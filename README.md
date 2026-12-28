@@ -319,7 +319,7 @@ These rules match the source address. They do not apply if a gateway client tran
 | `internet` | no | yes | no | only DNS on port 53 |
 
 * The server looks at the file every 2 seconds. Changes also end open connections that are not allowed any more, but no client has to connect again.
-* `run/access.state` shows what applies. If the file has an error, it names the line, and the last rights stay, also after a restart. An empty file removes all restrictions, a missing one changes nothing.
+* `run/access.state` shows what applies. If the file has an error, it names the line, and the last rights stay, also after a restart. If there are no earlier rights, OpenVPN does not start with a wrong file, because clients would have more access than intended. An empty file removes all restrictions, a missing one changes nothing.
 * The rights only restrict. What `GUEST_SUB` or `fw-rules.sh` blocks stays blocked. For an exception, use `iptables -I` in `fw-rules.sh`, for example `iptables -I FORWARD -s 10.0.70.50 -d 203.0.113.5 -j ACCEPT`.
 * Give clients of a restricted range a static IP. A client with a dynamic address has the rights of the range that its address happens to be in.
 * `home` does not change the routes of a client. With `redirect-gateway`, it has no internet while it is connected, and public DNS servers do not answer.

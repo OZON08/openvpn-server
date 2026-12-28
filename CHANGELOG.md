@@ -8,7 +8,7 @@
 
 ### Neu
 
-- **Zugriffsrechte je IP-Bereich** (`bin/access.sh`, `docker-entrypoint.sh`): Clients eines Bereichs erreichen nur das Heimnetz oder nur das Internet. Die Rechte stehen in `config/access.conf`, gelten nach wenigen Sekunden und trennen keinen Client. Der Server nimmt nur Adressen und zwei feste Wörter an und baut die Firewall-Regeln selbst. Bei einem Fehler in der Datei gelten die letzten Rechte weiter. `openvpn-ui` bekommt mit 0.12 eine Seite dafür, bis dahin lässt sich die Datei von Hand schreiben.
+- **Zugriffsrechte je IP-Bereich** (`bin/access.sh`, `docker-entrypoint.sh`): Clients eines Bereichs erreichen nur das Heimnetz oder nur das Internet. Die Rechte stehen in `config/access.conf`, gelten nach wenigen Sekunden und trennen keinen Client. Der Server nimmt nur Adressen und zwei feste Wörter an und baut die Firewall-Regeln selbst. Bei einem Fehler in der Datei gelten die letzten Rechte weiter. Gibt es keine, startet OpenVPN mit der fehlerhaften Datei nicht. `openvpn-ui` bekommt mit 0.12 eine Seite dafür, bis dahin lässt sich die Datei von Hand schreiben.
 
 ### Behoben
 

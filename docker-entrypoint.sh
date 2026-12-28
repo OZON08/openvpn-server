@@ -106,7 +106,7 @@ iptables -A FORWARD -s $GUEST_SUB -d $HOME_SUB -j DROP
 
 # Before the own rules: there, "iptables -I" can make an exception, and "-A" can restrict further
 if ! /opt/app/bin/access.sh start; then
-    echo 'ERROR: OpenVPN was not started, because the access rights per IP range could not be applied.' >&2
+    echo 'ERROR: OpenVPN was not started, because the access rights per IP range could not be applied. Correct or remove config/access.conf.' >&2
     exit 1
 fi
 

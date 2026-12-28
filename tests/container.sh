@@ -139,7 +139,7 @@ rights() { # accept|refuse, name, file text in printf format
     access; local status=$?
     case "$status $(state file) $(state error)" in
         "0 $(sum "$RIGHTS") ") got=accept ;;
-        "0 - "?*) got=refuse ;;
+        "1 - "?*) got=refuse ;; # OpenVPN must not start without the wanted rights
         *) got="exit $status" ;;
     esac
     report "rights: $2" "$1" "$got"
@@ -170,7 +170,7 @@ report "rights: nothing of a refused file" "" "$(rules FWD 10.0.70)"
 echo 'top secret' > /etc/openvpn/pki/secret
 unusual() { # name, command that creates the file
     reset; eval "$2"; access; status=$?
-    report "rights: $1" "0 file" "$status $(state error)"
+    report "rights: $1" "1 file" "$status $(state error)"
     grep -rqs secret /tmp/access.log "$RUN" && report "rights: $1 stays secret" no yes
 }
 unusual "link"      'ln -s /etc/openvpn/pki/secret "$RIGHTS"'
@@ -213,11 +213,13 @@ restart() { iptables -F; iptables -X RIGHTS_FWD; iptables -X RIGHTS_IN; access; 
 apply '10.0.70.50 10.0.70.99 home\n'
 GOOD=$(sum "$RIGHTS"); BEFORE=$(iptables -S)
 printf 'broken\n' > "$RIGHTS"; restart
-report "rights: broken file at the start" "$GOOD line 1" "$(state file) $(state error)"
+report "rights: broken file at the start" "0 $GOOD line 1" "$? $(state file) $(state error)"
 report "rights: last rights at the start" "$BEFORE" "$(iptables -S)"
 rm "$RIGHTS"; restart
 report "rights: missing file at the start" "$GOOD " "$(state file) $(state error)"
 report "rights: last rights without a file" "$BEFORE" "$(iptables -S)"
+printf 'broken\n' > "$RUN/access.conf"; restart
+report "rights: no file and a broken copy" 1 "$?"
 reset; access
 report "rights: no file at all" "0 -  " "$? $(state file) $(state error) $(rules FWD -s)"
 
@@ -227,11 +229,13 @@ report "rights: order with fw-rules.sh" "10.9.9.1/32 RIGHTS_FWD 10.9.9.2/32" \
 
 /opt/app/bin/access.sh watch > /tmp/watch.log 2>&1 & WATCH=$!
 change() { printf -- "$1" > "$RIGHTS"; sleep 4; }
+change 'broken\n'
+report "rights: no promise without earlier rights" "- line 1 0" "$(state file) $(state error) $(grep -c 'still apply' /tmp/watch.log)"
 change '10.0.71.2 10.0.71.3 internet\n'
 report "rights: applied while running" "$(sum "$RIGHTS") 10.0.71.2/31 " "$(state file) $(blocks)"
 GOOD=$(sum "$RIGHTS"); change '10.0.71.2 10.0.71.3 all\n'; sleep 2
 report "rights: broken file while running" "$GOOD line 1 10.0.71.2/31 " "$(state file) $(state error) $(blocks)"
-report "rights: one warning per file" 1 "$(grep -c WARNING /tmp/watch.log)"
+report "rights: one warning per file" 2 "$(grep -c WARNING /tmp/watch.log)"
 rm "$RIGHTS"; sleep 3
 report "rights: file removed while running" "$GOOD  10.0.71.2/31 " "$(state file) $(state error) $(blocks)"
 change ''
