@@ -12,6 +12,19 @@ Fast Docker container with OpenVPN Server living inside.
 
 ## Important changes
 
+### Release `v0.7.0`
+
+#### New
+
+* Access rights per IP range: clients of a range reach only the home network, or only the internet. The server applies changes within seconds and disconnects nobody. `openvpn-ui` 0.12 gets a page to choose them, see [Access rights per IP range](#access-rights-per-ip-range).
+
+#### Upgrade notes
+
+* Change the image tag from `ozon08/openvpn-server:0.6` to `ozon08/openvpn-server:0.7`. The tag `0.6` stays on 0.6.5 and gets no more security fixes.
+* From 0.6.5, nothing else changes, and all clients keep their rights until you choose others. Pull the image and recreate the `openvpn` container, clients reconnect after a short interruption. Containers with `network_mode: service:openvpn` must be recreated together with `openvpn`.
+* After going back to 0.6.5, the rights per range do not apply any more.
+* From an earlier version, follow the notes of 0.6.5 and 0.6.4 below.
+
 ### Release `v0.6.5`
 
 #### New
@@ -149,12 +162,12 @@ For easy **OpenVPN Server** management install [**OpenVPN-UI**](https://github.c
 
 ### Software bill of materials
 
-**Tags:** use `0.6` on servers. It moves to every 0.6 release and to rebuilds with security fixes. `0.6.5` stays on this version. It gets updated Alpine packages only while it is the newest version, so it gets no fixes after the next release. A tag with a date after the version never changes, so you can go back to it. It exists from the first rebuild of a version on. A nightly run in [openvpn-ui](https://github.com/OZON08/openvpn-ui#image-tags-and-security-updates) scans the image, and moves the tags only after the rebuilt image passed the tests. Your server does not update itself, so run `docker compose pull` and recreate the containers.
+**Tags:** use `0.7` on servers. It moves to every 0.7 release and to rebuilds with security fixes. `0.7.0` stays on this version. It gets updated Alpine packages only while it is the newest version, so it gets no fixes after the next release. A tag with a date after the version never changes, so you can go back to it. It exists from the first rebuild of a version on. A nightly run in [openvpn-ui](https://github.com/OZON08/openvpn-ui#image-tags-and-security-updates) scans the image, and moves the tags only after the rebuilt image passed the tests. Your server does not update itself, so run `docker compose pull` and recreate the containers.
 
 Every image built since `v0.6.4` has an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
 ```shell
-docker buildx imagetools inspect ozon08/openvpn-server:0.6 --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ozon08/openvpn-server:0.7 --format '{{ json .SBOM }}'
 ```
 
 ## Container deployment details
@@ -183,7 +196,7 @@ services:
        container_name: openvpn
        # To build your own image, uncomment the next line, comment "image:" and run "docker compose build"
        # build: .
-       image: ozon08/openvpn-server:0.6
+       image: ozon08/openvpn-server:0.7
        ports:
           - "1194:1194/udp"   # openvpn UDP port
          # - "1194:1194/tcp"   # openvpn TCP port
@@ -287,7 +300,31 @@ iptables -A INPUT -s "$GUEST_SUB" -p tcp --dport 53 -j ACCEPT
 iptables -A INPUT -s "$GUEST_SUB" -j DROP
 ```
 
-These rules match the source address. They do not apply if a gateway client translates guest addresses with NAT before they reach the server. They also drop replies from guests to connections opened by trusted clients. The rules load in the image, but their effect on real guest traffic has not been tested.
+These rules match the source address. They do not apply if a gateway client translates guest addresses with NAT before they reach the server. They also drop replies from guests to connections opened by trusted clients. The range right `internet` does the same for single ranges, without editing this file.
+
+#### Access rights per IP range
+
+`TRUST_SUB` and `GUEST_SUB` give rights to a whole network. The file `config/access.conf` restricts single ranges of addresses further. `openvpn-ui` 0.12 or newer writes it from its page "IP ranges". Without `openvpn-ui`, write it by hand:
+
+```
+# FIRST LAST RIGHT, separated by one blank
+10.0.70.50 10.0.70.99 home
+10.0.71.2 10.0.71.254 internet
+```
+
+| Right | Home network (`HOME_SUB`) | Internet | Other VPN clients | Services on the VPN server |
+| --- | --- | --- | --- | --- |
+| no line | rights of the network | rights of the network | yes | yes |
+| `home` | yes | no | no | yes |
+| `internet` | no | yes | no | only DNS on port 53 |
+
+* The server looks at the file every 2 seconds. Changes also end open connections that are not allowed any more, but no client has to connect again.
+* `run/access.state` shows what applies. If the file has an error, it names the line, and the last rights stay, also after a restart. If there are no earlier rights, OpenVPN does not start with a wrong file, because clients would have more access than intended. An empty file removes all restrictions, a missing one changes nothing.
+* The rights only restrict. What `GUEST_SUB` or `fw-rules.sh` blocks stays blocked. For an exception, use `iptables -I` in `fw-rules.sh`, for example `iptables -I FORWARD -s 10.0.70.50 -d 203.0.113.5 -j ACCEPT`.
+* Give clients of a restricted range a static IP. A client with a dynamic address has the rights of the range that its address happens to be in.
+* `home` does not change the routes of a client. With `redirect-gateway`, it has no internet while it is connected, and public DNS servers do not answer.
+* The home network can still open connections to all clients.
+* The rights only cover IPv4 and the address of the client itself, not networks behind it (`iroute`). Without the VPN connection they do not apply. A proxy in the home network or on the server can still lead a `home` client to the internet.
 
 #### Custom scripts
 
@@ -351,7 +388,7 @@ docker run --interactive --tty --rm \
   -v ./fw-rules.sh:/opt/app/fw-rules.sh:ro \
   -v ./server.conf:/etc/openvpn/server.conf \
   -v ./run:/etc/openvpn/run \
-  ozon08/openvpn-server:0.6
+  ozon08/openvpn-server:0.7
 ```
 
 ### Run the OpenVPN-UI image

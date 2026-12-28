@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for bin/check-config.sh, bin/check-vars.sh and bin/oath.sh, started by run.sh
+# Unit tests for bin/access.sh, bin/check-config.sh, bin/check-vars.sh and bin/oath.sh, started by run.sh
 FAILED=0
 CONF=/tmp/server.conf
 STATE=/opt/app/state
@@ -121,6 +121,135 @@ login refuse "part of a name"            dave  'example.org' "$(code $SECRET)"
 login refuse "name of another cert"      alice bob "$(code $OTHER)"
 login refuse "bound name, unbound cert"  dave  bob "$(code $OTHER)"
 login accept "both not bound yet"        dave  carol "$(code $OTHER)"
+
+# Access rights per IP range. The container has its own firewall and no network.
+export TRUST_SUB=10.0.70.0/24 GUEST_SUB=10.0.71.0/24 HOME_SUB=192.168.88.0/24,192.168.99.0/24
+RIGHTS=/etc/openvpn/config/access.conf
+RUN=/etc/openvpn/run
+access() { timeout 5 /opt/app/bin/access.sh start > /tmp/access.log 2>&1; }
+state() { sed -n "s/^$1 //p" "$RUN/access.state" 2> /dev/null; }
+sum() { sha256sum "$1" | cut -d ' ' -f 1; }
+reset() { rm -rf "$RIGHTS" "$RUN"/access.*; iptables -F; }
+rules() { # chain, start of the source address
+    iptables -S "RIGHTS_$1" 2> /dev/null | sed -n "s/^-A RIGHTS_$1 //p" | grep -F -- "$2"
+}
+rights() { # accept|refuse, name, file text in printf format
+    reset
+    printf -- "$3" > "$RIGHTS"
+    access; local status=$?
+    case "$status $(state file) $(state error)" in
+        "0 $(sum "$RIGHTS") ") got=accept ;;
+        "1 - "?*) got=refuse ;; # OpenVPN must not start without the wanted rights
+        *) got="exit $status" ;;
+    esac
+    report "rights: $2" "$1" "$got"
+}
+rights accept "one range"               '10.0.70.50 10.0.70.99 home\n'
+rights accept "comments and CRLF"       '# note\r\n\r\n10.0.71.2 10.0.71.254 internet\r\n'
+rights accept "single address"          '10.0.70.5 10.0.70.5 internet'
+rights accept "empty file"              ''
+rights accept "500 lines"               "$(printf '#\\n%.0s' {1..500})"
+rights refuse "501 lines"               "$(printf '#\\n%.0s' {1..501})"
+rights refuse "wrong order"             '10.0.70.99 10.0.70.50 home\n'
+rights refuse "number above 255"        '10.0.70.5 10.0.70.300 home\n'
+rights refuse "leading zero"            '010.0.70.5 10.0.70.6 home\n'
+rights refuse "three numbers"           '10.0.70 10.0.70.6 home\n'
+rights refuse "IPv6"                    'fd00::1 fd00::2 home\n'
+rights refuse "unknown right"           '10.0.70.5 10.0.70.6 full\n'
+rights refuse "right in capitals"       '10.0.70.5 10.0.70.6 HOME\n'
+rights refuse "no right"                '10.0.70.5 10.0.70.6\n'
+rights refuse "fourth word"             '10.0.70.5 10.0.70.6 home x\n'
+rights refuse "command"                 '10.0.70.5 10.0.70.6 home;id\n'
+rights refuse "option of iptables"      '10.0.70.5 10.0.70.6 home -j ACCEPT\n'
+rights refuse "null byte"               '#\0\n10.0.70.5 10.0.70.6 home\n'
+rights refuse "large file"              "#$(printf 'x%.0s' {1..65600})"
+rights refuse "one wrong line"          '10.0.70.50 10.0.70.99 home\n10.0.70.5 home\n'
+report "rights: number of the wrong line" "line 2" "$(state error)"
+report "rights: nothing of a refused file" "" "$(rules FWD 10.0.70)"
+
+echo 'top secret' > /etc/openvpn/pki/secret
+unusual() { # name, command that creates the file
+    reset; eval "$2"; access; status=$?
+    report "rights: $1" "1 file" "$status $(state error)"
+    grep -rqs secret /tmp/access.log "$RUN" && report "rights: $1 stays secret" no yes
+}
+unusual "link"      'ln -s /etc/openvpn/pki/secret "$RIGHTS"'
+unusual "dead link" 'ln -s /nowhere "$RIGHTS"'
+unusual "directory" 'mkdir "$RIGHTS"'
+unusual "FIFO"      'mkfifo "$RIGHTS"'
+
+apply() { reset; printf -- "$1" > "$RIGHTS"; access; }
+blocks() { rules FWD '-o tun+ -j DROP' | sed 's/^-s \([^ ]*\) .*/\1/' | tr '\n' ' '; }
+apply '10.0.70.50 10.0.70.99 home\n'
+report "rights: blocks of a range" "10.0.70.50/31 10.0.70.52/30 10.0.70.56/29 10.0.70.64/27 10.0.70.96/30 " "$(blocks)"
+REPLY_RULE='-m conntrack --ctstate RELATED,ESTABLISHED --ctdir REPLY -j RETURN'
+report "rights: answers come first" "$REPLY_RULE|$REPLY_RULE" "$(rules FWD -j | head -1)|$(rules IN -j | head -1)"
+report "rights: only home network" "-s 10.0.70.64/27 -o tun+ -j DROP
+-s 10.0.70.64/27 -d 192.168.88.0/24 -j RETURN
+-s 10.0.70.64/27 -d 192.168.99.0/24 -j RETURN
+-s 10.0.70.64/27 -j DROP" "$(rules FWD 10.0.70.64/27)"
+report "rights: home may use the server" "" "$(rules IN 10.0.70)"
+apply '10.0.71.2 10.0.71.254 internet\n'
+report "rights: number of blocks" 13 "$(blocks | wc -w)"
+report "rights: only internet" "-s 10.0.71.64/26 -o tun+ -j DROP
+$(printf -- '-s 10.0.71.64/26 -d %s -j DROP\n' 192.168.88.0/24 192.168.99.0/24 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16)" "$(rules FWD 10.0.71.64/26)"
+report "rights: only DNS on the server" "-s 10.0.71.64/26 -p udp -m udp --dport 53 -j RETURN
+-s 10.0.71.64/26 -p tcp -m tcp --dport 53 -j RETURN
+-s 10.0.71.64/26 -j DROP" "$(rules IN 10.0.71.64/26)"
+report "rights: nothing is allowed for good" "" "$(rules FWD ACCEPT; rules IN ACCEPT)"
+apply '192.168.250.126 192.168.251.1 home\n'
+report "rights: high addresses" "192.168.250.126/31 192.168.250.128/25 192.168.251.0/31 " "$(blocks)"
+apply '0.0.0.0 255.255.255.255 home\n'
+report "rights: all addresses" "0 -o tun+ -j DROP" "$? $(rules FWD '-o tun+')"
+report "rights: state" "version $(cat /opt/app/version)
+trust $TRUST_SUB
+guest $GUEST_SUB
+home $HOME_SUB
+file $(sum "$RIGHTS")" "$(cat "$RUN/access.state" 2> /dev/null)"
+report "rights: modes" "644 600" "$(stat -c %a "$RUN/access.state" "$RUN/access.conf" 2> /dev/null | xargs)"
+
+# A new start of the container: the firewall is empty, the files are left
+restart() { iptables -F; iptables -X RIGHTS_FWD; iptables -X RIGHTS_IN; access; }
+apply '10.0.70.50 10.0.70.99 home\n'
+GOOD=$(sum "$RIGHTS"); BEFORE=$(iptables -S)
+printf 'broken\n' > "$RIGHTS"; restart
+report "rights: broken file at the start" "0 $GOOD line 1" "$? $(state file) $(state error)"
+report "rights: last rights at the start" "$BEFORE" "$(iptables -S)"
+rm "$RIGHTS"; restart
+report "rights: missing file at the start" "$GOOD " "$(state file) $(state error)"
+report "rights: last rights without a file" "$BEFORE" "$(iptables -S)"
+printf 'broken\n' > "$RUN/access.conf"; restart
+report "rights: no file and a broken copy" 1 "$?"
+reset; access
+report "rights: no file at all" "0 -  " "$? $(state file) $(state error) $(rules FWD -s)"
+
+iptables -I FORWARD -s 10.9.9.1 -j ACCEPT; iptables -A FORWARD -s 10.9.9.2 -j DROP
+report "rights: order with fw-rules.sh" "10.9.9.1/32 RIGHTS_FWD 10.9.9.2/32" \
+    "$(iptables -S FORWARD | sed -n 's/^-A FORWARD \(-s\|-j\) \([^ ]*\).*/\2/p' | xargs)"
+
+/opt/app/bin/access.sh watch > /tmp/watch.log 2>&1 & WATCH=$!
+change() { printf -- "$1" > "$RIGHTS"; sleep 4; }
+change 'broken\n'
+report "rights: no promise without earlier rights" "- line 1 0" "$(state file) $(state error) $(grep -c 'still apply' /tmp/watch.log)"
+change '10.0.71.2 10.0.71.3 internet\n'
+report "rights: applied while running" "$(sum "$RIGHTS") 10.0.71.2/31 " "$(state file) $(blocks)"
+GOOD=$(sum "$RIGHTS"); change '10.0.71.2 10.0.71.3 all\n'; sleep 2
+report "rights: broken file while running" "$GOOD line 1 10.0.71.2/31 " "$(state file) $(state error) $(blocks)"
+report "rights: one warning per file" 2 "$(grep -c WARNING /tmp/watch.log)"
+rm "$RIGHTS"; sleep 3
+report "rights: file removed while running" "$GOOD  10.0.71.2/31 " "$(state file) $(state error) $(blocks)"
+change ''
+report "rights: all restrictions removed" "$(sum "$RIGHTS") " "$(state file) $(blocks)"
+kill "$WATCH"
+
+before() { # name, first pattern, second pattern
+    awk -v a="$2" -v b="$3" 'index($0, a) && !x { x = NR } index($0, b) && !y { y = NR } END { exit !(x && y && x < y) }' \
+        /opt/app/docker-entrypoint.sh && report "start: $1" yes yes || report "start: $1" yes no
+}
+before "directory before the rights"   'chmod 750 "$MI_DIR"'       'access.sh start'
+before "rights before own rules"       'access.sh start'           './fw-rules.sh'
+before "rights before the first client" 'access.sh start'          'exec /usr/sbin/openvpn'
+before "loop before OpenVPN"           'access.sh watch &'         'exec /usr/sbin/openvpn'
 
 [ "$FAILED" = 0 ] && echo "All tests passed"
 exit "$FAILED"

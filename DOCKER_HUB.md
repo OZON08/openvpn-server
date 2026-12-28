@@ -34,11 +34,12 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 | `./staticclients` | Static IP assignments per client |
 | `./log` | OpenVPN log files |
 | `./server.conf` | OpenVPN server configuration |
-| `./run` | Management socket and version of this image, shared with OpenVPN UI |
+| `./run` | Management socket, version of this image and active access rights, shared with OpenVPN UI |
 
 ## Security highlights
 
 - `privileged: true` removed from the openvpn container — Docker's default seccomp/AppArmor profiles are active, restricting dangerous syscalls (defense-in-depth vs. CVE-2026-31431 / Copy Fail and similar kernel LPEs)
+- Optional access rights per IP range: clients reach only the home network, or only the internet
 - `tls-auth` enforced server-side — packets without valid HMAC are dropped
 - Management interface uses a Unix socket in a restricted directory, no TCP port
 - No `privileged` mode for either container
@@ -50,8 +51,8 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 
 | Tag | Description |
 | --- | --- |
-| `0.6` | Newest 0.6 release, recommended for servers |
-| `latest`, `0.6.x` | Releases for amd64, arm64 and arm/v7, built from a Git tag |
+| `0.7` | Newest 0.7 release, recommended for servers |
+| `latest`, `0.7.x` | Releases for amd64, arm64 and arm/v7, built from a Git tag |
 | `dev` | Current `main` branch for amd64, not for production |
 
 ## Ports
