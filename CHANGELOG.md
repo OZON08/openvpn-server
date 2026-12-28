@@ -2,6 +2,14 @@
 
 ## [Unveröffentlicht]
 
+## [v0.7.0]
+
+> **Update:** Bitte das Image-Tag von `ozon08/openvpn-server:0.6` auf `ozon08/openvpn-server:0.7` ändern. `0.6` bleibt bei 0.6.5 stehen und bekommt keine Sicherheitsfixes mehr. Von 0.6.5 aus ändert sich sonst nichts: PKI, Clients, `server.conf` und die Rechte bleiben, die Clients verbinden sich nach einer kurzen Unterbrechung neu.
+
+### Neu
+
+- **Zugriffsrechte je IP-Bereich** (`bin/access.sh`, `docker-entrypoint.sh`): Clients eines Bereichs erreichen nur das Heimnetz oder nur das Internet. Die Rechte stehen in `config/access.conf`, gelten nach wenigen Sekunden und trennen keinen Client. Der Server nimmt nur Adressen und zwei feste Wörter an und baut die Firewall-Regeln selbst. Bei einem Fehler in der Datei gelten die letzten Rechte weiter. `openvpn-ui` bekommt mit 0.12 eine Seite dafür, bis dahin lässt sich die Datei von Hand schreiben.
+
 ### Behoben
 
 - **Anleitung für feste IPs im Gäste-Netz** (`README.md`): Dateien in `staticclients` mit einer Adresse außerhalb des `server`-Netzes, etwa `10.0.71.2`, brauchen zusätzlich `push "route-gateway 10.0.71.1"`. Ohne diese Zeile verbindet sich der Client, sein Datenverkehr läuft aber am VPN vorbei. Vorhandene Dateien bitte prüfen und ergänzen, die Zeile gilt ab der nächsten Verbindung. Zertifikate und `.ovpn`-Dateien bleiben unverändert.

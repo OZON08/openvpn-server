@@ -113,7 +113,7 @@ confirm() {
 
 start() {
     local chain problem
-    rm -f "$STATE"
+    rm -f "$STATE" "$STATE.new"
     [ ! -L "$ACTIVE" ] || rm "$ACTIVE"
     for chain in FORWARD:RIGHTS_FWD INPUT:RIGHTS_IN; do
         iptables -N "${chain#*:}" 2> /dev/null || iptables -F "${chain#*:}" || return 1

@@ -197,6 +197,8 @@ report "rights: only DNS on the server" "-s 10.0.71.64/26 -p udp -m udp --dport 
 -s 10.0.71.64/26 -p tcp -m tcp --dport 53 -j RETURN
 -s 10.0.71.64/26 -j DROP" "$(rules IN 10.0.71.64/26)"
 report "rights: nothing is allowed for good" "" "$(rules FWD ACCEPT; rules IN ACCEPT)"
+apply '192.168.250.126 192.168.251.1 home\n'
+report "rights: high addresses" "192.168.250.126/31 192.168.250.128/25 192.168.251.0/31 " "$(blocks)"
 apply '0.0.0.0 255.255.255.255 home\n'
 report "rights: all addresses" "0 -o tun+ -j DROP" "$? $(rules FWD '-o tun+')"
 report "rights: state" "version $(cat /opt/app/version)
@@ -205,6 +207,45 @@ guest $GUEST_SUB
 home $HOME_SUB
 file $(sum "$RIGHTS")" "$(cat "$RUN/access.state" 2> /dev/null)"
 report "rights: modes" "644 600" "$(stat -c %a "$RUN/access.state" "$RUN/access.conf" 2> /dev/null | xargs)"
+
+# A new start of the container: the firewall is empty, the files are left
+restart() { iptables -F; iptables -X RIGHTS_FWD; iptables -X RIGHTS_IN; access; }
+apply '10.0.70.50 10.0.70.99 home\n'
+GOOD=$(sum "$RIGHTS"); BEFORE=$(iptables -S)
+printf 'broken\n' > "$RIGHTS"; restart
+report "rights: broken file at the start" "$GOOD line 1" "$(state file) $(state error)"
+report "rights: last rights at the start" "$BEFORE" "$(iptables -S)"
+rm "$RIGHTS"; restart
+report "rights: missing file at the start" "$GOOD " "$(state file) $(state error)"
+report "rights: last rights without a file" "$BEFORE" "$(iptables -S)"
+reset; access
+report "rights: no file at all" "0 -  " "$? $(state file) $(state error) $(rules FWD -s)"
+
+iptables -I FORWARD -s 10.9.9.1 -j ACCEPT; iptables -A FORWARD -s 10.9.9.2 -j DROP
+report "rights: order with fw-rules.sh" "10.9.9.1/32 RIGHTS_FWD 10.9.9.2/32" \
+    "$(iptables -S FORWARD | sed -n 's/^-A FORWARD \(-s\|-j\) \([^ ]*\).*/\2/p' | xargs)"
+
+/opt/app/bin/access.sh watch > /tmp/watch.log 2>&1 & WATCH=$!
+change() { printf -- "$1" > "$RIGHTS"; sleep 4; }
+change '10.0.71.2 10.0.71.3 internet\n'
+report "rights: applied while running" "$(sum "$RIGHTS") 10.0.71.2/31 " "$(state file) $(blocks)"
+GOOD=$(sum "$RIGHTS"); change '10.0.71.2 10.0.71.3 all\n'; sleep 2
+report "rights: broken file while running" "$GOOD line 1 10.0.71.2/31 " "$(state file) $(state error) $(blocks)"
+report "rights: one warning per file" 1 "$(grep -c WARNING /tmp/watch.log)"
+rm "$RIGHTS"; sleep 3
+report "rights: file removed while running" "$GOOD  10.0.71.2/31 " "$(state file) $(state error) $(blocks)"
+change ''
+report "rights: all restrictions removed" "$(sum "$RIGHTS") " "$(state file) $(blocks)"
+kill "$WATCH"
+
+before() { # name, first pattern, second pattern
+    awk -v a="$2" -v b="$3" 'index($0, a) && !x { x = NR } index($0, b) && !y { y = NR } END { exit !(x && y && x < y) }' \
+        /opt/app/docker-entrypoint.sh && report "start: $1" yes yes || report "start: $1" yes no
+}
+before "directory before the rights"   'chmod 750 "$MI_DIR"'       'access.sh start'
+before "rights before own rules"       'access.sh start'           './fw-rules.sh'
+before "rights before the first client" 'access.sh start'          'exec /usr/sbin/openvpn'
+before "loop before OpenVPN"           'access.sh watch &'         'exec /usr/sbin/openvpn'
 
 [ "$FAILED" = 0 ] && echo "All tests passed"
 exit "$FAILED"

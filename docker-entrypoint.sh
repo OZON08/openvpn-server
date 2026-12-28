@@ -85,6 +85,13 @@ else
 fi
 sysctl -p /etc/sysctl.conf
 
+# Management socket: its mode is 0777, so only this directory restricts access.
+# The group is shared with the openvpn-ui web process, which is not root.
+MI_DIR=$OPENVPN_DIR/run
+mkdir -p "$MI_DIR"
+chown 0:"${OPENVPN_MI_GID:-61194}" "$MI_DIR" # the host directory can belong to any user
+chmod 750 "$MI_DIR"
+
 echo 'Configuring iptables...'
 echo 'NAT for OpenVPN clients'
 iptables -t nat -A POSTROUTING -s $TRUST_SUB -o eth0 -j MASQUERADE
@@ -96,6 +103,12 @@ iptables -A FORWARD -p icmp -m icmp --icmp-type echo-reply -s $GUEST_SUB -j DROP
 
 echo 'Blocking internal home subnet to access from external openvpn clients (Internet still available)'
 iptables -A FORWARD -s $GUEST_SUB -d $HOME_SUB -j DROP
+
+# Before the own rules: there, "iptables -I" can make an exception, and "-A" can restrict further
+if ! /opt/app/bin/access.sh start; then
+    echo 'ERROR: OpenVPN was not started, because the access rights per IP range could not be applied.' >&2
+    exit 1
+fi
 
 if [[ ! -s fw-rules.sh ]]; then
     echo "No additional firewall rules to apply."
@@ -110,12 +123,6 @@ iptables -t nat -L | grep MASQ
 echo 'IPT FWD Chains:'
 iptables -v -x -n -L | grep DROP 
 
-# Management socket: its mode is 0777, so only this directory restricts access.
-# The group is shared with the openvpn-ui web process, which is not root.
-MI_DIR=$OPENVPN_DIR/run
-mkdir -p "$MI_DIR"
-chown 0:"${OPENVPN_MI_GID:-61194}" "$MI_DIR" # the host directory can belong to any user
-chmod 750 "$MI_DIR"
 rm -f "$MI_DIR/mi.sock" # a stale socket would pass the healthcheck without a listener
 rm -f "$MI_DIR/version" # could be a link from the time before this directory belonged to root
 install -m 644 /opt/app/version "$MI_DIR/version" # openvpn-ui shows it on the start page
@@ -168,6 +175,9 @@ if grep -qE "$POOL" "$STATE_DIR/server.conf"; then
     [ ! -L "$MI_DIR/ipp.txt" ] || rm "$MI_DIR/ipp.txt"
 fi
 check check-config.sh "$STATE_DIR/server.conf"
+
+# Applies changed access rights while OpenVPN runs
+/opt/app/bin/access.sh watch &
 
 echo 'Start openvpn process...'
 exec /usr/sbin/openvpn --cd $OPENVPN_DIR --script-security 2 --config $STATE_DIR/server.conf
