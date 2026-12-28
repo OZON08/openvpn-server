@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **`openvpn-ui` 0.10 in den Vorlagen** (`docker-compose.yml`, `README.md`): Das Tag `0.9` bleibt bei 0.9.11 stehen und bekommt keine Sicherheitsfixes mehr. Bitte in der eigenen Compose-Datei auf `ozon08/openvpn-ui:0.10` ändern. Neu darin ist die Zwei-Faktor-Anmeldung für die Oberfläche. Ihre Datei `db/2fa.key` gehört mit ins Backup.
+
 ## [v0.6.5]
 
 > **Update:** Von 0.6.4 aus ändert sich nur das Image. PKI, Clients und `server.conf` bleiben unverändert, die Clients verbinden sich nach einer kurzen Unterbrechung neu.
