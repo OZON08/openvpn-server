@@ -119,6 +119,20 @@ run refused "one certificate cannot be found" revoke gina
 report "names its serial" 1 "$(grep -c "ERROR.*$(sed -n '/CN=gina\//p' "$EASYRSA_PKI/index.txt" | head -1 | cut -f 4)" "$OUT")"
 report "the other one is revoked" no "$(usable "$(find "$EASYRSA_PKI/revoked" -name "$(sed -n '/CN=gina\//p' "$EASYRSA_PKI/index.txt" | tail -1 | cut -f 4).crt")")"
 
+run done "create a client without a record" genclient hugo
+SERIAL=$(openssl x509 -in "$EASYRSA_PKI/issued/hugo.crt" -noout -serial | cut -d = -f 2)
+sed -i "/$SERIAL/d" "$EASYRSA_PKI/index.txt"
+touch "$EASYRSA_PKI/revoked/certs_by_serial/$SERIAL.crt" # easyrsa refuses to overwrite it
+run refused "easyrsa fails and there is no record" revoke hugo
+report "names the serial that is not in the list" 1 "$(grep -c "ERROR.*$SERIAL" "$OUT")"
+report "it is still usable" yes "$(usable "$EASYRSA_PKI/issued/hugo.crt")"
+
+run done "create a client with a damaged certificate" genclient ina
+echo damaged > "$EASYRSA_PKI/issued/ina.crt"
+BEFORE=$(state)
+run refused "certificate cannot be read" revoke ina
+report "records of other clients stay" "$BEFORE" "$(state)"
+
 # Remove: must never lift a revocation
 run done "remove" rmcert anna
 run refused "remove twice" rmcert anna
