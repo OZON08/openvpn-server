@@ -546,7 +546,7 @@ sudo ./openvpn-server/backup.sh -b openvpn-server backup/openvpn-server-1
 * The backup contains private keys and passwords. Keep it in a safe place, not only on this server.
 * `db/2fa.key` belongs to `db/data.db`. Without it, nobody can use their second factor for the login to `openvpn-ui` any more.
 * If the CA key lies in [a container of its own](#where-the-ca-key-lies) on this host, the script also copies the key and its record from the directory `ca`. A restore never overwrites an existing `ca`, because the backup may lack the latest revocations.
-* To restore, run the script with `-r` instead of `-b` and the same two directories, while the containers are stopped. It **deletes** the current directories first, also certificates and revocations that are newer than the backup.
+* To restore, run the script with `-r` instead of `-b` and the same two directories, while the containers are stopped. It **deletes** the current directories first, also certificates and revocations that are newer than the backup. It lists certificates that were revoked since then and asks again, because they become valid. Revoke them after the restore.
 
 ### Update
 
