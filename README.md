@@ -16,7 +16,7 @@ Fast Docker container with OpenVPN Server living inside.
 
 #### New
 
-* Access rights per IP range: clients of a range reach only the home network, or only the internet. The server applies changes within seconds and disconnects nobody. `openvpn-ui` 0.12 gets a page to choose them, see [Access rights per IP range](#access-rights-per-ip-range).
+* Access rights per IP range: clients of a range reach only the home network, or only the internet. The server applies changes within seconds and disconnects nobody. `openvpn-ui` 0.12 and newer have a page to choose them, see [Access rights per IP range](#access-rights-per-ip-range).
 
 #### Upgrade notes
 
@@ -231,7 +231,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.11
+       image: ozon08/openvpn-ui:0.13
        environment:
            - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
            - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}
@@ -409,7 +409,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME="${OPENVPN_ADMIN_USERNAME}" \
   -e OPENVPN_ADMIN_PASSWORD="${OPENVPN_ADMIN_PASSWORD}" \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:0.11
+  ozon08/openvpn-ui:0.13
 ```
 
 > Credentials are read from your shell environment. Make sure to `export` them or source your `.env` file first.
@@ -455,10 +455,12 @@ All server and client configuration is located in the mounted Docker volume and 
 |-- clients
 |   |-- your_client1.ovpn
 |-- config
+|   |-- access.conf       # Optional access rights per IP range
 |   |-- client.conf
 |   |-- easy-rsa.vars
-|-- db
-|   |-- data.db           # Optional OpenVPN UI DB
+|-- db                    # Only with OpenVPN UI
+|   |-- 2fa.key           # Encrypts the second factors in data.db
+|   |-- data.db
 |-- log
 |   |-- openvpn.log
 |-- pki
@@ -468,13 +470,12 @@ All server and client configuration is located in the mounted Docker volume and 
 |   |-- crl.pem
 |   |-- dh.pem
 |   |-- index.txt
-|   |-- ipp.txt
 |   |-- issued
 |   |   |-- server.crt
 |   |   |-- your_client1.crt
 |   |-- openssl-easyrsa.cnf
 |   |-- private
-|   |   |-- ca.key
+|   |   |-- ca.key        # Can lie elsewhere, see below
 |   |   |-- your_client1.key
 |   |   |-- server.key
 |   |-- renewed
@@ -491,8 +492,74 @@ All server and client configuration is located in the mounted Docker volume and 
 |   |-- safessl-easyrsa.cnf
 |   |-- serial
 |   |-- ta.key
-|-- staticclients          # Static client IP configuration files
+|-- run                   # Written by the container
+|   |-- access.state      # Access rights that apply
+|   |-- ipp.txt           # Dynamic addresses of the clients
+|   |-- mi.sock           # Management socket for OpenVPN UI
+|   |-- version           # Version of this image
+|-- staticclients         # Static client IP configuration files
 ```
+
+### Where the CA key lies
+
+Whoever has the key of the certificate authority (CA) can create valid certificates for your VPN at any time. This server creates the key at the first start in `pki/private/ca.key`. After that, it never reads it: OpenVPN only needs `pki/ca.crt`, the certificate and key of the server, and the revocation list. So you can move the key away, and the VPN keeps running with the same certificates and `.ovpn` files.
+
+```mermaid
+flowchart LR
+    C[VPN clients] -->|UDP 1194| V
+    B[Browser] -->|TCP 8080| UI
+    subgraph host[Docker host]
+        V[openvpn<br>this image]
+        UI[openvpn-ui<br>web interface]
+        P[(./pki<br>certificates, revocation list)]
+        K1{{"1. CA key in ./pki"}}
+        S[2. openvpn-signer<br>CA key in ./ca, no network]
+        V --- P
+        UI --- P
+        P -.- K1
+        UI <-->|"./run: Unix socket"| V
+        UI -.->|Unix socket| S
+    end
+    subgraph zone[Machine in a protected zone]
+        R[3. openvpn-signer<br>CA key in ./ca]
+    end
+    UI -.->|TLS 1.3| R
+```
+
+| Way | CA key | Needs |
+| --- | --- | --- |
+| 1. In the PKI | `pki/private/ca.key`, where `openvpn-ui` can read it | nothing, this is the default and stays supported |
+| 2. In a container of its own | `ca/ca.key`, only the container `openvpn-signer` can read it | `openvpn-ui` 0.13 |
+| 3. On another machine | on that machine, not on the VPN host | `openvpn-ui` 0.14, which is not released yet |
+
+The Compose file of this repository uses way 1. [Where the CA key lies](https://github.com/OZON08/openvpn-ui#where-the-ca-key-lies) in `openvpn-ui` compares the three ways and describes how to change between them.
+
+### Backup
+
+`backup.sh` copies `config`, `db`, `pki`, `staticclients`, `clients`, `fw-rules.sh` and `docker-compose.yml`. **It does not copy `server.conf`, `.env` and your own scripts, so copy them yourself.** Run it in the directory above `openvpn-server`:
+
+```shell
+sudo ./openvpn-server/backup.sh -b openvpn-server backup/openvpn-server-1
+sudo cp -p openvpn-server/server.conf openvpn-server/.env backup/openvpn-server-1/
+```
+
+* The backup contains private keys and passwords. Keep it in a safe place, not only on this server.
+* `db/2fa.key` belongs to `db/data.db`. Without it, nobody can use their second factor for the login to `openvpn-ui` any more.
+* If the CA key lies in [a container of its own](#where-the-ca-key-lies), this script does not copy the directory `ca`. Use [`backup.sh` of `openvpn-ui`](https://github.com/OZON08/openvpn-ui/blob/main/build/assets/backup.sh) instead, which does. It leaves out `server.conf` and `.env` as well.
+* To restore, run the script with `-r` instead of `-b` and the same two directories, and copy both files back. It **deletes** the current directories first, also certificates and revocations that are newer than the backup.
+
+### Update
+
+1. Make a [backup](#backup).
+1. Change the image tags in your `docker-compose.yml`. A tag such as `0.11` stays on its last version and gets no more security fixes.
+1. Get the images and recreate the containers. The VPN is interrupted for a moment, and clients connect again by themselves:
+
+   ```shell
+   docker compose pull
+   docker compose up -d
+   ```
+
+Containers with `network_mode: service:openvpn` must be recreated together with `openvpn`, for example with `docker compose up -d --force-recreate openvpn my-container`. Read the notes under [Important changes](#important-changes) and the [changelog of `openvpn-ui`](https://github.com/OZON08/openvpn-ui/blob/main/CHANGELOG.md) before.
 
 ### Generating .OVPN client profiles with [OpenVPN UI](https://github.com/ozon08/openvpn-ui)
 
@@ -536,18 +603,18 @@ Renewal will not affect active VPN connections. The old client will be disconnec
 
 ### Revoking .OVPN profiles
 
-To prevent a client from using your VPN connection, revoke the client certificate and restart the OpenVPN daemon.
+To prevent a client from using your VPN connection, revoke the client certificate. From then on, the server refuses every new connection with it, without a restart.
 You can do it via OpenVPN UI `"Certificates"` menu, by pressing the `"Revoke"` amber button:
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Revoke.png" alt="Revoke Certificate" width="600" border="1" />
 
-Certificate revocation won't kill active VPN connections — restart the service to immediately disconnect the user. This can be done from the same `"Certificates"` page by pressing the Restart red button:
+An open connection is not closed at once. To end it immediately, restart the service, which interrupts all clients for a moment. This can be done from the same `"Certificates"` page by pressing the Restart red button:
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Restart.png" alt="OpenVPN Restart" width="600" border="1" />
 
 You can do the same from the `"Maintenance"` page.
 
-After revoking and restarting, the client will be disconnected and will not be able to connect again with the same certificate. To delete the certificate from the server, press the `"Remove"` button.
+To delete the certificate from the server, press the `"Remove"` button.
 
 ### OpenVPN client subnets — Guest and Home users
 
@@ -565,25 +632,9 @@ To assign a subnet policy to a specific client, choose a static IP address when 
 
 ### CLI ways to manage the OpenVPN Server
 
-**Generate** a new .OVPN profile (password is optional):
+Create, renew and revoke certificates in OpenVPN UI.
 
-```shell
-sudo docker exec openvpn bash /opt/app/bin/genclient.sh <name> <IP> <?password?>
-```
-
-You can find the .ovpn file under `/openvpn/clients/<name>.ovpn`. Make sure to check and modify the `remote ip-address`, `port` and `protocol`. It will also appear in the `"Certificates"` menu of OpenVPN UI.
-
-**Revoke** an old .OVPN profile:
-
-```shell
-sudo docker exec openvpn bash /opt/app/bin/revoke.sh <clientname>
-```
-
-**Remove** an old .OVPN profile:
-
-```shell
-sudo docker exec openvpn bash /opt/app/bin/rmcert.sh <clientname>
-```
+> **Known problem:** the scripts `genclient.sh`, `revoke.sh` and `rmcert.sh` in `/opt/app/bin` do not work with `docker exec openvpn`. They look for a settings file that only exists in the container `openvpn-ui`, and stop.
 
 **Restart** the OpenVPN container:
 
@@ -610,6 +661,8 @@ EOF
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Home.png" alt="OpenVPN-UI Home screen" width="1000" border="1" />
 
+<img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Monitor.png" alt="OpenVPN-UI Monitor with active and recent sessions" width="1000" border="1" />
+
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Certs.png" alt="OpenVPN-UI Certificates screen" width="1000" border="1" />
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Create-Cert.png" alt="OpenVPN-UI Create Certificate screen" width="1000" border="1" />
@@ -618,11 +671,15 @@ EOF
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Certs-Details_OK.png" alt="OpenVPN-UI OK Certificate details" width="1000" border="1" />
 
+<img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Ranges.png" alt="OpenVPN-UI IP ranges screen" width="1000" border="1" />
+
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-EasyRsaVars.png" alt="OpenVPN-UI EasyRSA vars screen" width="1000" border="1" />
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-EasyRsaVars-View.png" alt="OpenVPN-UI EasyRSA vars config view screen" width="1000" border="1" />
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Maintenance.png" alt="OpenVPN-UI Maintenance screen" width="1000" border="1" />
+
+<img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Signer.png" alt="OpenVPN-UI Maintenance screen with the CA key in a container of its own" width="1000" border="1" />
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Server-config.png" alt="OpenVPN-UI Server Configuration screen" width="1000" border="1" />
 
@@ -633,6 +690,8 @@ EOF
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Config.png" alt="OpenVPN-UI Configuration screen" width="1000" border="1" />
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Profile.png" alt="OpenVPN-UI User Profile" width="1000" border="1" />
+
+<img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-TwoFactor.png" alt="OpenVPN-UI two-factor authentication screen" width="1000" border="1" />
 
 <img src="https://github.com/ozon08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Logs.png" alt="OpenVPN-UI Logs screen" width="1000" border="1" />
 
