@@ -8,7 +8,7 @@ LABEL version="$VERSION"
 # Set the working directory to /opt/app
 WORKDIR /opt/app
 
-RUN apk --no-cache --no-progress upgrade && apk --no-cache --no-progress add bash oath-toolkit-oathtool libqrencode-tools curl ip6tables iptables openvpn easy-rsa
+RUN apk --no-cache --no-progress upgrade && apk --no-cache --no-progress add bash oath-toolkit-oathtool libqrencode-tools tini curl ip6tables iptables openvpn easy-rsa
 
 #Install Latest RasyRSA Version
 RUN chmod 755 /usr/share/easy-rsa/*
@@ -36,4 +36,6 @@ EXPOSE 1194/udp
 
 # Set the entrypoint to the docker-entrypoint.sh script, passing in the following arguments:
 # $REQ_COUNTRY $REQ_PROVINCE $REQ_CITY $REQ_ORG $REQ_OU $REQ_CN
-ENTRYPOINT ["/opt/app/docker-entrypoint.sh"]
+# tini is PID 1: it passes signals on and removes finished processes that lost their parent,
+# which OpenVPN does not do. With -s this also works below another init, as with "init: true".
+ENTRYPOINT ["/sbin/tini", "-s", "--", "/opt/app/docker-entrypoint.sh"]

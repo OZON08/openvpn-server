@@ -4,6 +4,7 @@
 
 ### Behoben
 
+- **Container wurde nach etwa zweieinhalb Stunden `unhealthy`, wenn `config/access.conf` existiert** (`Dockerfile`): Alle zwei Sekunden blieb ein beendeter Prozess `timeout` liegen, bis das Prozesslimit des Containers erreicht war. Danach scheiterten der Healthcheck und `docker exec`, geänderte Zugriffsrechte galten nicht mehr. Bestehende Verbindungen liefen weiter. Jetzt räumt `tini` als PID 1 solche Prozesse weg und gibt Signale wie bei `docker stop` an OpenVPN weiter. Wer sich mit `init: true` in der Compose-Datei beholfen hat, kann die Zeile entfernen oder stehen lassen. ([#26](https://github.com/OZON08/openvpn-server/issues/26))
 - **QR-Code für 2FA auf Servern ohne `openvpn-ui`** (`bin/oath-sec-gen.sh`, `bin/genclient.sh`, neu `bin/common.sh`): Dem Image fehlte `qrencode`, deshalb entstand kein Bild. Jetzt legen beide Skripte den QR-Code in `clients` ab, lesbar nur für den Besitzer. Einen schon vergebenen 2FA-Namen lehnen sie ab: Bisher zeigten sie einen neuen Schlüssel an, der nie funktionierte, weil der Server den ersten verwendet.
 
 ## [v0.7.1]
