@@ -655,6 +655,14 @@ sudo docker exec openvpn bash /opt/app/bin/genclient.sh NAME
 
 To protect the key of the client with a password, add the address `dynamic.pool` and the password: `genclient.sh NAME dynamic.pool 'PASSWORD'`. The password then stays in the history of your shell.
 
+To ask a client for a **code from an authenticator app** as well, choose a 2FA name that no other client uses. The command also writes the QR code `clients/NAME.png`. It holds the secret, so delete it after the client has scanned it:
+
+```shell
+sudo docker exec -e TFA_NAME=anna@example.org openvpn bash /opt/app/bin/genclient.sh NAME
+```
+
+For a client that already exists without a 2FA name, `oath-sec-gen.sh TFA_NAME` in the same directory creates only the secret and `clients/TFA_NAME.png`. The server asks for the code after you remove the `#` in front of `auth-user-pass-verify /opt/app/bin/oath.sh via-file` in `server.conf` and restart the container. **It then asks every client.** Each profile also needs the line `auth-user-pass`: the client logs in with the 2FA name, and with the code as the password.
+
 **Revoke** a client, with all of its certificates. The server refuses new connections at once. To end an open one, restart the container:
 
 ```shell

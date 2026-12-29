@@ -1,23 +1,13 @@
 #!/bin/bash
-# Shared by genclient.sh, revoke.sh and rmcert.sh: works on the mounted PKI of the server
-set -e
-OPENVPN_DIR=/etc/openvpn
-export EASYRSA_PKI=$OPENVPN_DIR/pki EASYRSA_BATCH=1
+# Shared by genclient.sh, revoke.sh and rmcert.sh: certificates of a client
+. "$(dirname "$0")/common.sh"
+export EASYRSA_BATCH=1
 EASYRSA=/usr/share/easy-rsa/easyrsa
-INDEX=$EASYRSA_PKI/index.txt
 CRL=$EASYRSA_PKI/crl.pem
-OATH_SECRETS=$OPENVPN_DIR/clients/oath.secrets
 NAME=$1
 PROFILE=$OPENVPN_DIR/clients/$NAME.ovpn
 
-die() { echo "ERROR: $*" >&2; exit 1; }
-
 [[ $NAME =~ ^[A-Za-z0-9_.][A-Za-z0-9_.-]*$ ]] || die 'The name of the client may only have letters, digits and . _ -'
-
-# openvpn-ui could not read files that root creates, and can change files that easyrsa runs
-GROUP=$(stat -c %g "$INDEX")
-[ "$(id -u)" != 0 ] || [ "$GROUP" = 0 ] ||
-    die "The PKI belongs to openvpn-ui. Use its web interface, or run: docker exec -u $GROUP:$GROUP openvpn bash $0 ..."
 
 need_ca() {
     [ -r "$EASYRSA_PKI/private/ca.key" ] ||

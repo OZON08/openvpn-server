@@ -8,7 +8,7 @@ CERT=$EASYRSA_PKI/issued/$NAME.crt
 KEY=$EASYRSA_PKI/private/$NAME.key
 
 [[ $ADDRESS =~ ^(dynamic\.pool|[0-9]+(\.[0-9]+){3})$ ]] || die "$ADDRESS is not an IPv4 address"
-[[ $TFA_NAME =~ ^[A-Za-z0-9@._-]+$ ]] || die 'TFA_NAME may only have letters, digits and @ . _ -'
+[ "$TFA_NAME" = none ] || need_free_tfa_name "$TFA_NAME"
 [ -z "$(records)" ] && [ ! -e "$KEY" ] && [ ! -e "$PROFILE" ] || die "$NAME already exists. To use the name again, revoke and remove it first."
 need_ca
 
@@ -47,11 +47,6 @@ $(cat "$EASYRSA_PKI/ta.key")
 </$TAG>
 PROFILE
 
-if [ "$TFA_NAME" != none ]; then
-    SECRET=$(openssl rand -hex 15)
-    echo "$TFA_NAME:$SECRET" >> "$OATH_SECRETS"
-    BASE32=$(oathtool --totp -v "$SECRET" | sed -n 's/^Base32 secret: //p')
-    echo "Enter this in the authenticator app: otpauth://totp/${TFA_ISSUER:-MFA%20OpenVPN}:$TFA_NAME?secret=$BASE32"
-fi
+[ "$TFA_NAME" = none ] || add_second_factor "$TFA_NAME" "$NAME"
 [ "$ADDRESS" = dynamic.pool ] || echo "To give $NAME the address $ADDRESS, also create the file staticclients/$NAME, see the README."
 echo "Created clients/$NAME.ovpn"
