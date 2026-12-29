@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+## [v0.7.2]
+
+> **Update:** Wer Zugriffsrechte je IP-Bereich nutzt (`config/access.conf`), sollte bald aktualisieren. Das Tag `ozon08/openvpn-server:0.7` bekommt diese Version, sonst ändert sich nichts: Compose-Datei, PKI, Clients und `server.conf` bleiben, die Clients verbinden sich nach einer kurzen Unterbrechung neu.
+
 ### Behoben
 
 - **Container wurde nach etwa zweieinhalb Stunden `unhealthy`, wenn `config/access.conf` existiert** (`Dockerfile`): Alle zwei Sekunden blieb ein beendeter Prozess `timeout` liegen, bis das Prozesslimit des Containers erreicht war. Danach scheiterten der Healthcheck und `docker exec`, geänderte Zugriffsrechte galten nicht mehr. Bestehende Verbindungen liefen weiter. Jetzt räumt `tini` als PID 1 solche Prozesse weg und gibt Signale wie bei `docker stop` an OpenVPN weiter. Wer sich mit `init: true` in der Compose-Datei beholfen hat, kann die Zeile entfernen oder stehen lassen. ([#26](https://github.com/OZON08/openvpn-server/issues/26))
