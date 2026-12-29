@@ -62,9 +62,25 @@ TFA_NAME=carl@example.org run done "create a client with 2FA" genclient carl
 report "2FA name in the record" 1 "$(record carl | grep -c '/2FAName=carl@example.org$')"
 mkdir -p /opt/app/state; printf 'carl\tcarl@example.org\n' > /opt/app/state/2fa-names
 mkdir -p /var/log/openvpn
-printf 'carl@example.org\n%s\n' "$(oathtool --totp -b "$(sed -n 's/.*secret=\([A-Z2-7]*\).*/\1/p' "$OUT")")" > /tmp/pass
-common_name=carl sh /opt/app/bin/oath.sh /tmp/pass > /dev/null 2>&1 && got=accept || got=refuse
-report "2FA code of the shown secret" accept "$got"
+login() { # certificate, 2FA name: tries the code of the secret that the last command showed
+    printf '%s\n%s\n' "$2" "$(oathtool --totp -b "$(sed -n 's/.*secret=\([A-Z2-7]*\).*/\1/p' "$OUT")")" > /tmp/pass
+    common_name=$1 sh /opt/app/bin/oath.sh /tmp/pass > /dev/null 2>&1 && echo accept || echo refuse
+}
+picture() { echo "$(head -c 4 "$OPENVPN_DIR/clients/$1.png" | tail -c 3) $(stat -c %a "$OPENVPN_DIR/clients/$1.png")"; }
+report "2FA code of the shown secret" accept "$(login carl carl@example.org)"
+report "QR code, only for its owner" "PNG 600" "$(picture carl)"
+
+run done "create a second factor alone" oath-sec-gen eve@example.org
+report "2FA code of this secret" accept "$(login eve eve@example.org)"
+report "QR code of this secret" "PNG 600" "$(picture eve@example.org)"
+SECRETS=$(cat "$OPENVPN_DIR/clients/oath.secrets")
+run refused "2FA name that exists" oath-sec-gen EVE@example.org
+run refused "no 2FA name" oath-sec-gen
+run refused "path as 2FA name" oath-sec-gen ../eve
+run refused "2FA name with a colon" oath-sec-gen eve:x
+TFA_NAME=carl@example.org run refused "create a client with the 2FA name of another" genclient carla
+report "no certificate for it" "" "$(record carla)"
+report "2FA secrets stay" "$SECRETS" "$(cat "$OPENVPN_DIR/clients/oath.secrets")"
 
 BEFORE=$(state)
 run refused "name that exists" genclient anna
@@ -139,6 +155,8 @@ run refused "remove twice" rmcert anna
 run done "revoke with 2FA" revoke carl
 run done "remove with 2FA" rmcert carl
 report "2FA secret is gone" 0 "$(grep -c carl "$OPENVPN_DIR/clients/oath.secrets")"
+report "QR code is gone" no "$([ -e "$OPENVPN_DIR/clients/carl.png" ] && echo yes || echo no)"
+report "2FA secret of others stays" 1 "$(grep -c '^eve@example.org:' "$OPENVPN_DIR/clients/oath.secrets")"
 run done "same name again" genclient anna
 run done "revoke the second one" revoke anna
 report "removed client stays revoked" no "$(usable /tmp/anna.crt)"

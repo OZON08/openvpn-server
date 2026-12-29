@@ -8,7 +8,7 @@ LABEL version="$VERSION"
 # Set the working directory to /opt/app
 WORKDIR /opt/app
 
-RUN apk --no-cache --no-progress upgrade && apk --no-cache --no-progress add bash oath-toolkit-oathtool curl ip6tables iptables openvpn easy-rsa
+RUN apk --no-cache --no-progress upgrade && apk --no-cache --no-progress add bash oath-toolkit-oathtool libqrencode-tools curl ip6tables iptables openvpn easy-rsa
 
 #Install Latest RasyRSA Version
 RUN chmod 755 /usr/share/easy-rsa/*

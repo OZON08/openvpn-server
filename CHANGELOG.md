@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **QR-Code für 2FA auf Servern ohne `openvpn-ui`** (`bin/oath-sec-gen.sh`, `bin/genclient.sh`, neu `bin/common.sh`): Dem Image fehlte `qrencode`, deshalb entstand kein Bild. Jetzt legen beide Skripte den QR-Code in `clients` ab, lesbar nur für den Besitzer. Einen schon vergebenen 2FA-Namen lehnen sie ab: Bisher zeigten sie einen neuen Schlüssel an, der nie funktionierte, weil der Server den ersten verwendet.
+
 ## [v0.7.1]
 
 > **Update:** Das Tag `ozon08/openvpn-server:0.7` bekommt diese Version, sonst ändert sich nichts: PKI, Clients und `server.conf` bleiben, die Clients verbinden sich nach einer kurzen Unterbrechung neu. Bitte außerdem das neue `backup.sh` holen und ein neues Backup anlegen.
