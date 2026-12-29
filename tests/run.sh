@@ -12,5 +12,19 @@ if [ -z "$FILE" ] || [ "$FILE" != "$LABEL" ]; then
 fi
 echo "ok    version file: $FILE"
 
+REPO=$(dirname "$PWD")
+run() { # test, options of docker, --, arguments of the test
+    local test=$1 options=(); shift
+    while [ "$1" != -- ]; do options+=("$1"); shift; done
+    docker run --rm --network none "${options[@]}" --entrypoint bash -v "$REPO:/repo:ro" "$IMAGE" "/repo/tests/$test" "${@:2}"
+}
+LOGS=$(mktemp -d)
+trap 'rm -r "$LOGS"' EXIT
 # The firewall rules need NET_ADMIN. They only apply to the network of this container.
-exec docker run --rm --network none --cap-add NET_ADMIN --entrypoint bash -v "$PWD/container.sh:/container.sh:ro" "$IMAGE" /container.sh
+run container.sh --cap-add NET_ADMIN -- > "$LOGS/1" 2>&1 & JOBS=($!)
+run certificates.sh -- > "$LOGS/2" 2>&1 & JOBS+=($!)
+run backup.sh -- /repo/backup.sh > "$LOGS/3" 2>&1 & JOBS+=($!)
+FAILED=0
+for job in "${JOBS[@]}"; do wait "$job" || FAILED=1; done
+cat "$LOGS"/*
+exit $FAILED

@@ -536,17 +536,17 @@ The Compose file of this repository uses way 1. [Where the CA key lies](https://
 
 ### Backup
 
-`backup.sh` copies `config`, `db`, `pki`, `staticclients`, `clients`, `fw-rules.sh` and `docker-compose.yml`. **It does not copy `server.conf`, `.env` and your own scripts, so copy them yourself.** Run it in the directory above `openvpn-server`:
+`backup.sh` copies `config`, `db`, `pki`, `staticclients`, `clients`, `server.conf`, `.env`, `fw-rules.sh`, `checkpsw.sh` and `docker-compose.yml`. Copy other scripts of your own yourself. Run it in the directory above `openvpn-server`:
 
 ```shell
 sudo ./openvpn-server/backup.sh -b openvpn-server backup/openvpn-server-1
-sudo cp -p openvpn-server/server.conf openvpn-server/.env backup/openvpn-server-1/
 ```
 
+* **Earlier versions of the script left out `server.conf` and `.env`.** Take the current one, and make a new backup.
 * The backup contains private keys and passwords. Keep it in a safe place, not only on this server.
 * `db/2fa.key` belongs to `db/data.db`. Without it, nobody can use their second factor for the login to `openvpn-ui` any more.
-* If the CA key lies in [a container of its own](#where-the-ca-key-lies), this script does not copy the directory `ca`. Use [`backup.sh` of `openvpn-ui`](https://github.com/OZON08/openvpn-ui/blob/main/build/assets/backup.sh) instead, which does. It leaves out `server.conf` and `.env` as well.
-* To restore, run the script with `-r` instead of `-b` and the same two directories, and copy both files back. It **deletes** the current directories first, also certificates and revocations that are newer than the backup.
+* If the CA key lies in [a container of its own](#where-the-ca-key-lies) on this host, the script also copies the key and its record from the directory `ca`. A restore never overwrites an existing `ca`, because the backup may lack the latest revocations.
+* To restore, run the script with `-r` instead of `-b` and the same two directories, while the containers are stopped. It **deletes** the current directories first, also certificates and revocations that are newer than the backup.
 
 ### Update
 
@@ -632,9 +632,27 @@ To assign a subnet policy to a specific client, choose a static IP address when 
 
 ### CLI ways to manage the OpenVPN Server
 
-Create, renew and revoke certificates in OpenVPN UI.
+These commands are for servers **without OpenVPN UI**. With it, use its web interface: the commands stop with a hint, because OpenVPN UI could not read files that root creates. They also stop if the CA key is not in `pki`. In version 0.7.0 and earlier, they do not work.
 
-> **Known problem:** the scripts `genclient.sh`, `revoke.sh` and `rmcert.sh` in `/opt/app/bin` do not work with `docker exec openvpn`. They look for a settings file that only exists in the container `openvpn-ui`, and stop.
+**Create** a client. This writes `clients/NAME.ovpn`. Check `remote` in `config/client.conf` before, it must have the public address of your server:
+
+```shell
+sudo docker exec openvpn bash /opt/app/bin/genclient.sh NAME
+```
+
+To protect the key of the client with a password, add the address `dynamic.pool` and the password: `genclient.sh NAME dynamic.pool 'PASSWORD'`. The password then stays in the history of your shell.
+
+**Revoke** a client, with all of its certificates. The server refuses new connections at once. To end an open one, restart the container:
+
+```shell
+sudo docker exec openvpn bash /opt/app/bin/revoke.sh NAME
+```
+
+**Remove** a revoked client. This deletes its files, and the name can be used again. The revocation stays in force:
+
+```shell
+sudo docker exec openvpn bash /opt/app/bin/rmcert.sh NAME
+```
 
 **Restart** the OpenVPN container:
 

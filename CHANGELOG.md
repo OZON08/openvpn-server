@@ -9,7 +9,9 @@
 
 ### Behoben
 
-- **Falsche Angaben in der Anleitung** (`README.md`): Ein widerrufenes Zertifikat wird bei der nächsten Verbindung sofort abgewiesen, dafür ist kein Neustart nötig. Die Skripte `genclient.sh`, `revoke.sh` und `rmcert.sh` funktionieren im Container `openvpn` nicht und stehen jetzt als bekanntes Problem in der Anleitung. `backup.sh` sichert `server.conf` und `.env` nicht, beide bitte selbst kopieren.
+- **Skripte für Server ohne `openvpn-ui`** (`bin/genclient.sh`, `bin/revoke.sh`, `bin/rmcert.sh`, neu `bin/pki.sh`): Sie brachen sofort ab, weil sie eine Datei aus dem Container `openvpn-ui` suchten. Jetzt erstellen, widerrufen und entfernen sie Clients in der eingehängten PKI. Ein entfernter Client bleibt widerrufen, das Zertifikat des Servers lässt sich nicht versehentlich widerrufen, und neben `openvpn-ui` verweigern sie die Arbeit mit einem Hinweis.
+- **`backup.sh` sicherte `server.conf` und `.env` nicht.** Bitte das aktuelle Skript nehmen und ein neues Backup anlegen. Es sichert jetzt auch `checkpsw.sh` und den Ordner `ca` eines Signierers und funktioniert ohne `openvpn-ui`. Ein unvollständiges Backup lehnt es ab, bevor es etwas löscht. Bisher löschte es zuerst und brach dann ab. Backups kann nur noch ihr Besitzer öffnen.
+- **Falsche Angabe in der Anleitung** (`README.md`): Ein widerrufenes Zertifikat wird bei der nächsten Verbindung sofort abgewiesen, dafür ist kein Neustart nötig.
 
 ## [v0.7.0]
 
