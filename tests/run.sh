@@ -13,6 +13,15 @@ fi
 echo "ok    version file: $FILE"
 
 REPO=$(dirname "$PWD")
+
+# The other tests replace the entrypoint, this one keeps it and only replaces the script behind it
+LEFT=$(docker run --rm --network none -v "$PWD/orphans.sh:/opt/app/docker-entrypoint.sh:ro" "$IMAGE")
+if [ "$LEFT" != 0 ]; then
+    echo "FAIL  processes without a parent are not removed (expected 0, got $LEFT)"
+    exit 1
+fi
+echo "ok    processes without a parent are removed"
+
 run() { # test, options of docker, --, arguments of the test
     local test=$1 options=(); shift
     while [ "$1" != -- ]; do options+=("$1"); shift; done
