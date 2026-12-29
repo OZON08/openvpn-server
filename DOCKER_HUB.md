@@ -32,6 +32,7 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 | `./clients` | Generated `.ovpn` client profiles |
 | `./config` | EasyRSA vars and client config template |
 | `./staticclients` | Static IP assignments per client |
+| `./db` | Database and key of OpenVPN UI, back up both |
 | `./log` | OpenVPN log files |
 | `./server.conf` | OpenVPN server configuration |
 | `./run` | Management socket, version of this image and active access rights, shared with OpenVPN UI |
@@ -40,6 +41,7 @@ Admin credentials (`OPENVPN_ADMIN_USERNAME`, `OPENVPN_ADMIN_PASSWORD`) are store
 
 - `privileged: true` removed from the openvpn container — Docker's default seccomp/AppArmor profiles are active, restricting dangerous syscalls (defense-in-depth vs. CVE-2026-31431 / Copy Fail and similar kernel LPEs)
 - Optional access rights per IP range: clients reach only the home network, or only the internet
+- The CA key can lie in a container of its own, where the web interface cannot read it, see [Where the CA key lies](https://github.com/ozon08/openvpn-server#where-the-ca-key-lies)
 - `tls-auth` enforced server-side — packets without valid HMAC are dropped
 - Management interface uses a Unix socket in a restricted directory, no TCP port
 - No `privileged` mode for either container

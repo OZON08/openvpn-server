@@ -2,6 +2,15 @@
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **`openvpn-ui` 0.13 in den Vorlagen** (`docker-compose.yml`, `README.md`): Die Tags `0.11` und `0.12` bleiben bei 0.11.0 und 0.12.1 stehen und bekommen keine Sicherheitsfixes mehr. Bitte in der eigenen Compose-Datei auf `ozon08/openvpn-ui:0.13` ändern. Neu sind Zugriffsrechte je IP-Bereich, die rechtzeitige Erneuerung der Sperrliste und auf Wunsch der CA-Schlüssel in einem eigenen Container. Zertifikate und `.ovpn`-Dateien bleiben unverändert.
+- **Anleitung ergänzt** (`README.md`): Wo der CA-Schlüssel liegen kann, mit Übersicht der Container, dazu Backup, Update und die aktuellen Verzeichnisse.
+
+### Behoben
+
+- **Falsche Angaben in der Anleitung** (`README.md`): Ein widerrufenes Zertifikat wird bei der nächsten Verbindung sofort abgewiesen, dafür ist kein Neustart nötig. Die Skripte `genclient.sh`, `revoke.sh` und `rmcert.sh` funktionieren im Container `openvpn` nicht und stehen jetzt als bekanntes Problem in der Anleitung. `backup.sh` sichert `server.conf` und `.env` nicht, beide bitte selbst kopieren.
+
 ## [v0.7.0]
 
 > **Update:** Bitte das Image-Tag von `ozon08/openvpn-server:0.6` auf `ozon08/openvpn-server:0.7` ändern. `0.6` bleibt bei 0.6.5 stehen und bekommt keine Sicherheitsfixes mehr. Von 0.6.5 aus ändert sich sonst nichts: PKI, Clients, `server.conf` und die Rechte bleiben, die Clients verbinden sich nach einer kurzen Unterbrechung neu.
