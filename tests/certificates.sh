@@ -103,6 +103,22 @@ run done "revoke a renewed client" revoke ben
 report "details with special characters stay" 2 "$(grep -c '^R.*/CN=ben/.*/name=ben/LocalIP=10.0.70.9/2FAName=A&B C$' "$EASYRSA_PKI/index.txt")"
 report "both certificates are revoked" "no no" "$(usable /tmp/ben-former.crt) $(usable /tmp/ben.crt)"
 
+# A certificate that easyrsa no longer has under its name must not be overlooked
+run done "create a client that expires" genclient finn
+cp "$EASYRSA_PKI/issued/finn.crt" /tmp/finn-expired.crt
+"$EASYRSA" expire finn > /dev/null 2>&1
+"$EASYRSA" sign-req client finn > /dev/null 2>&1
+cp "$EASYRSA_PKI/issued/finn.crt" /tmp/finn.crt
+report "both certificates before" "yes yes" "$(usable /tmp/finn-expired.crt) $(usable /tmp/finn.crt)"
+run done "revoke a client with a moved certificate" revoke finn
+report "the moved one is revoked too" "no no" "$(usable /tmp/finn-expired.crt) $(usable /tmp/finn.crt)"
+run done "create a client with a lost certificate" genclient gina
+rm "$EASYRSA_PKI/issued/gina.crt"
+"$EASYRSA" sign-req client gina > /dev/null 2>&1
+run refused "one certificate cannot be found" revoke gina
+report "names its serial" 1 "$(grep -c "ERROR.*$(sed -n '/CN=gina\//p' "$EASYRSA_PKI/index.txt" | head -1 | cut -f 4)" "$OUT")"
+report "the other one is revoked" no "$(usable "$(find "$EASYRSA_PKI/revoked" -name "$(sed -n '/CN=gina\//p' "$EASYRSA_PKI/index.txt" | tail -1 | cut -f 4).crt")")"
+
 # Remove: must never lift a revocation
 run done "remove" rmcert anna
 run refused "remove twice" rmcert anna

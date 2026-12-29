@@ -9,8 +9,8 @@
 
 ### Behoben
 
-- **Skripte für Server ohne `openvpn-ui`** (`bin/genclient.sh`, `bin/revoke.sh`, `bin/rmcert.sh`, neu `bin/pki.sh`): Sie brachen sofort ab, weil sie eine Datei aus dem Container `openvpn-ui` suchten. Jetzt erstellen, widerrufen und entfernen sie Clients in der eingehängten PKI. Ein entfernter Client bleibt widerrufen, das Zertifikat des Servers lässt sich nicht versehentlich widerrufen, und neben `openvpn-ui` verweigern sie die Arbeit mit einem Hinweis.
-- **`backup.sh` sicherte `server.conf` und `.env` nicht.** Bitte das aktuelle Skript nehmen und ein neues Backup anlegen. Es sichert jetzt auch `checkpsw.sh` und den Ordner `ca` eines Signierers und funktioniert ohne `openvpn-ui`. Ein unvollständiges Backup lehnt es ab, bevor es etwas löscht. Bisher löschte es zuerst und brach dann ab. Backups kann nur noch ihr Besitzer öffnen.
+- **Skripte für Server ohne `openvpn-ui`** (`bin/genclient.sh`, `bin/revoke.sh`, `bin/rmcert.sh`, neu `bin/pki.sh`): Sie brachen sofort ab, weil sie eine Datei aus dem Container `openvpn-ui` suchten. Jetzt erstellen, widerrufen und entfernen sie Clients in der eingehängten PKI. Ein Widerruf erfasst alle Zertifikate des Clients und meldet einen Fehler, falls eines gültig bleibt. Ein entfernter Client bleibt widerrufen, das Zertifikat des Servers lässt sich nicht versehentlich widerrufen, und neben `openvpn-ui` verweigern sie die Arbeit mit einem Hinweis.
+- **`backup.sh` sicherte `server.conf` und `.env` nicht.** Bitte das aktuelle Skript nehmen und ein neues Backup anlegen. Es sichert jetzt auch `checkpsw.sh` und den Ordner `ca` eines Signierers und funktioniert ohne `openvpn-ui`. Ein unvollständiges Backup lehnt es ab, bevor es etwas löscht. Bisher löschte es zuerst und brach dann ab. Zertifikate, die nach dem Backup widerrufen wurden, würden durch das Wiederherstellen wieder gültig. Das Skript nennt sie jetzt und fragt noch einmal nach. Backups kann nur noch ihr Besitzer öffnen.
 - **Falsche Angabe in der Anleitung** (`README.md`): Ein widerrufenes Zertifikat wird bei der nächsten Verbindung sofort abgewiesen, dafür ist kein Neustart nötig.
 
 ## [v0.7.0]
