@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+## [v0.7.1]
+
+> **Update:** Das Tag `ozon08/openvpn-server:0.7` bekommt diese Version, sonst ändert sich nichts: PKI, Clients und `server.conf` bleiben, die Clients verbinden sich nach einer kurzen Unterbrechung neu. Bitte außerdem das neue `backup.sh` holen und ein neues Backup anlegen.
+
 ### Geändert
 
 - **`openvpn-ui` 0.13 in den Vorlagen** (`docker-compose.yml`, `README.md`): Die Tags `0.11` und `0.12` bleiben bei 0.11.0 und 0.12.1 stehen und bekommen keine Sicherheitsfixes mehr. Bitte in der eigenen Compose-Datei auf `ozon08/openvpn-ui:0.13` ändern. Neu sind Zugriffsrechte je IP-Bereich, die rechtzeitige Erneuerung der Sperrliste und auf Wunsch der CA-Schlüssel in einem eigenen Container. Zertifikate und `.ovpn`-Dateien bleiben unverändert.

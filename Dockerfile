@@ -2,7 +2,7 @@
 FROM alpine:3.25
 LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
 # Version of the release, also shown by openvpn-ui
-ARG VERSION=0.7.0
+ARG VERSION=0.7.1
 LABEL version="$VERSION"
 
 # Set the working directory to /opt/app

@@ -25,7 +25,7 @@ body:
     attributes:
       label: Versions
       description: The image tag, or the output of `docker image inspect` if you use `latest`.
-      placeholder: openvpn-server 0.7.0, openvpn-ui 0.11.0
+      placeholder: openvpn-server 0.7.1, openvpn-ui 0.13.0
     validations:
       required: true
   - type: dropdown
